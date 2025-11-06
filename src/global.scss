@@ -1,0 +1,36 @@
+$color-schemes: (
+        light: (
+                primary: #3498db,
+                secondary: #2ecc71,
+                background: #ffffff,
+                text: #333333,
+                accent: #e74c3c
+        ),
+        warm: (
+                primary: #e67e22,
+                secondary: #d35400,
+                background: #fef9e7,
+                text: #34495e,
+                accent: #e74c3c
+        )
+);
+
+// Choose active scheme
+$active-scheme: map-get($color-schemes, light);
+
+// Helper function to get colors
+@function color($key) {
+  @return map-get($active-scheme, $key);
+}
+
+*{
+  padding: 0;
+  margin: 0;
+  //overflow: hidden;
+}
+
+body{
+  background: #000;
+  width: 100%;
+  height: 100%;
+}

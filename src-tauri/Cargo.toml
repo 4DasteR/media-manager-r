@@ -1,0 +1,43 @@
+[package]
+name = "media-manager-r"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "media_manager_r_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+config = "0.15.18"
+toml = "0.9.8"
+tauri-plugin-dialog = "2"
+infer = "0.19.0"
+jwalk = "0.8.1"
+rayon = "1.11.0"
+rusqlite = { version = "0.37.0", features = ["bundled"] }
+image = "0.25.8"
+ffmpeg-sidecar = "2.2.0"
+webp = "0.3.1"
+r2d2 = "0.8.10"
+r2d2_sqlite = "0.31.0"
+thiserror = "2.0.17"
+lofty = "0.22.4"
+sha2 = "0.10.9"
+tokio = { version = "1.48.0", features = ["full"] }
+num_cpus = "1.17.0"
+fast_image_resize = { version = "5.3.0", features = ["image", "rayon"] }
+strum = {version = "0.27.2", features = ["derive"] }
