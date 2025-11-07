@@ -1,7 +1,7 @@
 use config::{Config, File};
 use serde::{Deserialize, Serialize};
-use std::{fs, io};
 use std::path::Path;
+use std::{fs, io};
 use strum::{Display, EnumString};
 
 #[derive(thiserror::Error, Debug)]
@@ -19,9 +19,9 @@ pub enum ConfigError {
 #[derive(Debug, Deserialize, Serialize, Clone, Display, EnumString)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
-pub enum Theme{
+pub enum Theme {
     Light,
-    Dark
+    Dark,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

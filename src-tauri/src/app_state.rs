@@ -1,5 +1,6 @@
 use crate::config_loader::Settings;
 use crate::data_sync::{FileMetadata, MediaType};
+use crate::file_watcher::FileWatcherManager;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{params, Row};
 use std::sync::{Mutex, PoisonError};
@@ -26,6 +27,7 @@ pub type DbPool = r2d2::Pool<SqliteConnectionManager>;
 
 pub struct AppState {
     pub settings: Mutex<Settings>,
+    pub file_watcher: Mutex<FileWatcherManager>,
     pub pool: DbPool,
 }
 

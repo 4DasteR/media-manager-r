@@ -1,6 +1,6 @@
 use crate::app_state::AppState;
-use crate::data_sync;
 use crate::application_error::ApplicationError;
+use crate::data_sync;
 use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail};
 use rayon::iter::IntoParallelRefIterator;
 use rayon::prelude::*;

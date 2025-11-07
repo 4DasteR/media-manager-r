@@ -313,9 +313,12 @@ fn get_metadata(path: &str) -> Result<FileMetadata, DataSyncError> {
         .unwrap_or("")
         .to_lowercase();
 
+    let created_at = get_timestamp_in_secs(metadata.created());
+    let modified_at = get_timestamp_in_secs(metadata.modified());
+
     Ok(FileMetadata {
         path: path.to_string(),
-        hash: sha256_hash(path),
+        hash: sha256_hash(format!("{}{}", path, modified_at).as_str()),
         media_type,
         mime_type,
         size: metadata.len(),
@@ -323,8 +326,8 @@ fn get_metadata(path: &str) -> Result<FileMetadata, DataSyncError> {
         width,
         height,
         duration,
-        created_at: get_timestamp_in_secs(metadata.created()),
-        modified_at: get_timestamp_in_secs(metadata.modified()),
+        created_at,
+        modified_at,
     })
 }
 

@@ -4,6 +4,7 @@ mod config_loader;
 mod data_sync;
 
 mod application_error;
+mod file_watcher;
 mod thumbnail_gen;
 
 use crate::app_state::AppState;
@@ -11,8 +12,10 @@ use crate::commands::data_commands::*;
 use crate::commands::settings_commands::*;
 use crate::commands::thumbnail_commands::*;
 use crate::config_loader::Settings;
+use crate::file_watcher::FileWatcherManager;
 use ffmpeg_sidecar::download::auto_download;
 use std::sync::Mutex;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -25,7 +28,33 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             settings: Mutex::new(settings),
+            file_watcher: Mutex::new(FileWatcherManager::new()),
             pool: pool.clone(),
+        })
+        .setup(|app| {
+            let app_handle = app.handle().clone();
+            let state = app.state::<AppState>();
+
+            let directories = state
+                .settings
+                .lock()
+                .expect("Failed to lock settings")
+                .directories
+                .clone();
+
+            let pool_clone = state.pool.clone();
+            if !directories.is_empty() {
+                let mut file_watcher = state
+                    .file_watcher
+                    .lock()
+                    .expect("Failed to lock file watcher");
+
+                if let Err(e) = file_watcher.start(directories, pool_clone, app_handle) {
+                    eprintln!("Failed to start file watcher: {}", e);
+                }
+            }
+
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_files_by_page,

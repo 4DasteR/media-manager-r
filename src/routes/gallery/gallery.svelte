@@ -2,10 +2,23 @@
     import {invoke} from "@tauri-apps/api/core"
     import type {ApplicationError, MediaFileRaw, Settings} from "../structures/types"
     import MediaFile from "./mediafile.svelte"
+    import {listen} from "@tauri-apps/api/event";
+    import {onDestroy} from 'svelte';
 
     let pageNum: number = $state(1)
     let mediaFileDataArr: MediaFileRaw[] = $state([])
     let settings: Settings | null = $state(null)
+
+    const unlistenSyncPromise = listen('sync-completed', async (event) => {
+        if (event.payload) {
+            await getMediaFiles()
+            await syncThumbnails()
+        }
+    })
+
+    const unlistenThumbnailPromise = listen('thumbnail-generation', async (event) => {
+        // await getMediaFiles() this wont work cuz mediafiles is updated with unlistenSync so it won't reflect changes
+    })
 
     const getMediaFiles = async () => {
         mediaFileDataArr = await invoke('get_files_by_page', {pageNum})
@@ -22,12 +35,19 @@
             $inspect(e as ApplicationError)
         }
     }
-    syncThumbnails()
 
     $effect(() => {
         getSettings()
         getMediaFiles()
+        syncThumbnails()
         // $inspect(settings)
+    })
+
+    onDestroy(async () => {
+        const unlistenSync = await unlistenSyncPromise
+        const unlistenTh = await unlistenThumbnailPromise
+        unlistenSync()
+        unlistenTh()
     })
 </script>
 
