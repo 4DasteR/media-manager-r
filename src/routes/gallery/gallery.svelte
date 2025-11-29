@@ -1,6 +1,6 @@
 <script lang="ts">
     import {invoke} from "@tauri-apps/api/core"
-    import type {ApplicationError, MediaFileRaw, Settings} from "../structures/types"
+    import type {ApplicationError, MediaFileRaw, Settings, SortOption} from "../structures/types"
     import MediaFile from "./mediafile.svelte"
     import {listen} from "@tauri-apps/api/event";
     import {onDestroy} from 'svelte';
@@ -8,6 +8,7 @@
     let pageNum: number = $state(1)
     let mediaFileDataArr: MediaFileRaw[] = $state([])
     let settings: Settings | null = $state(null)
+    let sortOption: SortOption = $state("Newest")
 
     const unlistenSyncPromise = listen('sync-completed', async (event) => {
         if (event.payload) {
@@ -21,7 +22,7 @@
     })
 
     const getMediaFiles = async () => {
-        mediaFileDataArr = await invoke('get_files_by_page', {pageNum})
+        mediaFileDataArr = await invoke('get_files_by_page', {pageNum, sortOption})
     }
 
     const getSettings = async () => {
@@ -45,9 +46,9 @@
 
     onDestroy(async () => {
         const unlistenSync = await unlistenSyncPromise
-        const unlistenTh = await unlistenThumbnailPromise
+        const unlistenThumbnail = await unlistenThumbnailPromise
         unlistenSync()
-        unlistenTh()
+        unlistenThumbnail()
     })
 </script>
 

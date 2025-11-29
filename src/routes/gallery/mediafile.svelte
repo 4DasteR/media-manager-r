@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {convertFileSrc} from "@tauri-apps/api/core";
+    import {convertFileSrc, invoke} from "@tauri-apps/api/core";
     import type {MediaFile, MediaFileRaw, Settings} from '../structures/types';
     import {appDataDir} from "@tauri-apps/api/path";
 
@@ -12,16 +12,22 @@
     })
 
     let thumbnail_dir = $state<string>('')
+    let thumbnailExists = $state<boolean>(false)
 
     const loadThumbnailDir = async () => {
         thumbnail_dir = settings.thumbnails_dir || await appDataDir()
     }
 
+    const checkThumbnail = async () => {
+        thumbnailExists = await invoke("thumbnail_exists", {hash: mediaFile.hash})
+    }
+
     $effect(() => {
         loadThumbnailDir()
+        checkThumbnail()
     })
 
-    const thumbnailPath = $derived(thumbnail_dir ? `${thumbnail_dir}/${mediaFile.hash}.webp` : null)
+    const imagePath = $derived(thumbnailExists ? `${thumbnail_dir}/${mediaFile.hash}.webp` : mediaFile.path)
 </script>
 
 <style lang="scss">
@@ -34,5 +40,5 @@
 </style>
 
 <div class="media-file">
-    <img src={convertFileSrc(thumbnailPath || mediaFile.path)} alt={mediaFile.path}>
+    <img src={convertFileSrc(imagePath)} alt={mediaFile.path}>
 </div>

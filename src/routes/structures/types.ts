@@ -26,6 +26,8 @@ export interface MediaFile {
     modified_at: Date // num * 1000
 }
 
+export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"
+
 export type Theme = "light" | "dark"
 
 export interface Settings {

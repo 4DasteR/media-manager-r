@@ -1,11 +1,11 @@
 mod app_state;
+mod application_error;
 mod commands;
 mod config_loader;
 mod data_sync;
-
-mod application_error;
 mod file_watcher;
 mod thumbnail_gen;
+mod util;
 
 use crate::app_state::AppState;
 use crate::commands::data_commands::*;
@@ -14,7 +14,7 @@ use crate::commands::thumbnail_commands::*;
 use crate::config_loader::Settings;
 use crate::file_watcher::FileWatcherManager;
 use ffmpeg_sidecar::download::auto_download;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -27,7 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
-            settings: Mutex::new(settings),
+            settings: Arc::new(Mutex::new(settings)),
             file_watcher: Mutex::new(FileWatcherManager::new()),
             pool: pool.clone(),
         })
@@ -61,7 +61,8 @@ pub fn run() {
             get_settings,
             update_settings,
             start_sync,
-            sync_thumbnails
+            sync_thumbnails,
+            thumbnail_exists,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -57,7 +57,9 @@ const VIDEO_SEEK_TIME: &str = "00:00:05";
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 
-pub fn sha256_hash(input: &str) -> String {
+pub const THUMBNAIL_PREFIX: &'static Option<&str> = &Some("thumbnails");
+
+pub fn sha256(input: &str) -> String {
     let mut hasher = Sha256::new();
     Digest::update(&mut hasher, input.as_bytes());
     format!("{:x}", hasher.finalize())

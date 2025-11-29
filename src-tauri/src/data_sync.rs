@@ -1,5 +1,6 @@
 use crate::app_state::DbPool;
-use crate::thumbnail_gen::sha256_hash;
+use crate::thumbnail_gen::sha256;
+use crate::util::get_cpus;
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
 use r2d2::Pool;
@@ -18,10 +19,10 @@ use strum::{AsRefStr, EnumString};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DataSyncError {
-    #[error("Database connection pool error")]
+    #[error(transparent)]
     Connection(#[from] r2d2::Error),
 
-    #[error("Database query error")]
+    #[error(transparent)]
     Query(#[from] rusqlite::Error),
 
     #[error(transparent)]
@@ -81,12 +82,12 @@ struct DbFilePiece {
     size: u64,
 }
 
+const DB_PATH: &'static str = "data/data.db";
+
 pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
-    let db_path = "data/data.db";
+    fs::create_dir_all(Path::new(DB_PATH).parent().unwrap())?;
 
-    fs::create_dir_all(Path::new(db_path).parent().unwrap())?;
-
-    let manager = SqliteConnectionManager::file(db_path);
+    let manager = SqliteConnectionManager::file(DB_PATH);
     let pool = Pool::builder().max_size(max_size).build(manager)?;
 
     let conn = pool.get()?;
@@ -141,7 +142,7 @@ fn load_metadata_from_db(conn: &Connection) -> Result<HashMap<String, DbFilePiec
             ))
         })?
         .filter_map(|r| r.ok())
-        .collect::<HashMap<String, DbFilePiece>>();
+        .collect();
 
     Ok(db_files)
 }
@@ -234,12 +235,14 @@ fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
 fn update_in_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
     let mut stmt = tx.prepare_cached(
         "UPDATE files SET
-         media_type = ?, mime_type = ?, size = ?, extension = ?, width = ?, height = ?,
-         duration = ?, created_at = ?, modified_at = ?
+         hash = ?, media_type = ?, mime_type = ?, size = ?, extension = ?, width = ?,
+         height = ?, duration = ?, created_at = ?, modified_at = ?
          WHERE path = ?",
     )?;
     for file in files {
+        let hash = sha256(format!("{}{}", file.path, file.modified_at).as_str());
         stmt.execute(params![
+            hash,
             file.media_type,
             file.mime_type,
             file.size,
@@ -318,7 +321,7 @@ fn get_metadata(path: &str) -> Result<FileMetadata, DataSyncError> {
 
     Ok(FileMetadata {
         path: path.to_string(),
-        hash: sha256_hash(format!("{}{}", path, modified_at).as_str()),
+        hash: sha256(format!("{}{}", path, modified_at).as_str()),
         media_type,
         mime_type,
         size: metadata.len(),
@@ -411,7 +414,7 @@ pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String> {
         .collect()
 }
 
-fn get_timestamp_in_secs(time: Result<SystemTime, std::io::Error>) -> u64 {
+fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
     time.ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
@@ -420,9 +423,7 @@ fn get_timestamp_in_secs(time: Result<SystemTime, std::io::Error>) -> u64 {
 
 fn read_dir(path: &str) -> Vec<String> {
     WalkDir::new(path)
-        .parallelism(jwalk::Parallelism::RayonNewPool(
-            (num_cpus::get_physical() * 3 / 5).max(1),
-        ))
+        .parallelism(jwalk::Parallelism::RayonNewPool(get_cpus()))
         .skip_hidden(true)
         .into_iter()
         .filter_map(|entry| entry.ok())
@@ -438,4 +439,56 @@ fn is_multimedia_file(path: &str) -> bool {
             || kind.mime_type().starts_with("audio/");
     }
     false
+}
+
+pub fn move_files(from_path: &str, to_path: &str) -> Result<bool, DataSyncError> {
+    let from_dir = Path::new(from_path);
+    let to_dir = Path::new(to_path);
+
+    if !from_dir.exists() || !from_dir.is_dir() {
+        return Err(DataSyncError::Other(
+            "From path either doesn't exist or is not a directory!".to_string(),
+        ));
+    }
+
+    fs::create_dir_all(&to_dir)?;
+
+    let source_content = read_dir(from_path);
+
+    if source_content.is_empty() {
+        return Err(DataSyncError::Other(format!(
+            "Cannot move from {}, because it is empty!",
+            from_path
+        )));
+    }
+
+    let results = source_content
+        .par_iter()
+        .map(|file| {
+            let source_path = Path::new(file);
+            let relative_source_path = source_path.strip_prefix(from_path).unwrap_or(source_path);
+            let destination_path = to_dir.join(relative_source_path);
+
+            match fs::rename(&source_path, &destination_path) {
+                Ok(_) => true,
+                Err(e) => match e.kind() {
+                    io::ErrorKind::CrossesDevices => {
+                        match fs::copy(&source_path, &destination_path) {
+                            Ok(_) => match fs::remove_file(&source_path) {
+                                Ok(_) => true,
+                                Err(_) => {
+                                    let _ = fs::remove_file(&destination_path);
+                                    false
+                                }
+                            },
+                            Err(_) => false,
+                        }
+                    }
+                    _ => false,
+                },
+            }
+        })
+        .collect::<Vec<bool>>();
+
+    Ok(results.iter().all(|&result| result))
 }

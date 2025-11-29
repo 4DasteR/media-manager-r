@@ -1,14 +1,32 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::data_sync;
-use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail};
+use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail, THUMBNAIL_PREFIX};
+use crate::util::{get_cpus, get_dir_or_app_data};
 use rayon::iter::IntoParallelRefIterator;
 use rayon::prelude::*;
 use std::collections::HashSet;
+use std::fs;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 static THUMBNAIL_GEN_FLAG: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn thumbnail_exists(
+    state: tauri::State<AppState>,
+    app_handle: tauri::AppHandle,
+    hash: String,
+) -> Result<bool, ApplicationError> {
+    let thumbnails_dir = get_dir_or_app_data(
+        &state.settings.lock()?.thumbnails_dir,
+        &app_handle,
+        THUMBNAIL_PREFIX,
+    )?;
+    let thumbnail_path = Path::new(&thumbnails_dir).join(format!("{}.webp", &hash));
+    Ok(thumbnail_path.exists() && thumbnail_path.is_file())
+}
 
 #[tauri::command]
 pub async fn sync_thumbnails(
@@ -22,14 +40,13 @@ pub async fn sync_thumbnails(
         return Ok(());
     }
 
-    let thumbnails_dir = match state.settings.lock()?.thumbnails_dir.clone() {
-        Some(dir) => dir,
-        None => app_handle
-            .path()
-            .app_data_dir()?
-            .to_string_lossy()
-            .to_string(),
-    };
+    let thumbnails_dir = get_dir_or_app_data(
+        &state.settings.lock()?.thumbnails_dir,
+        &app_handle,
+        THUMBNAIL_PREFIX,
+    )?;
+
+    let _ = fs::create_dir_all(&thumbnails_dir);
 
     let (data, existing_thumbnails) = tokio::try_join!(
         async {
@@ -57,7 +74,7 @@ pub async fn sync_thumbnails(
     if !to_delete.is_empty() {
         let thumbnail_dir_clone = thumbnails_dir.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            if let Err(_) = delete_thumbnail(&thumbnail_dir_clone, to_delete) {};
+            let _ = delete_thumbnail(&thumbnail_dir_clone, to_delete);
         });
     }
 
@@ -77,9 +94,8 @@ pub async fn sync_thumbnails(
     let start_time = std::time::Instant::now();
     tauri::async_runtime::spawn_blocking(move || {
         let _ = app_handle.emit("thumbnail-generation", "start");
-        let num_threads = (num_cpus::get_physical() * 3 / 5).max(1);
         let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(num_threads)
+            .num_threads(get_cpus())
             .stack_size(4 * 1024 * 1024)
             .build()
             .unwrap();
@@ -87,7 +103,7 @@ pub async fn sync_thumbnails(
         for chunk in data_filtered.chunks(20) {
             pool.install(|| {
                 chunk.par_iter().for_each(|(path, hash, media)| {
-                    if let Err(_) = generate_thumbnail(path, media, hash, &thumbnails_dir) {};
+                    let _ = generate_thumbnail(path, media, hash, &thumbnails_dir);
                 });
             });
         }
