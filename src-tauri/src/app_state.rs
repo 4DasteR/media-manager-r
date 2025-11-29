@@ -1,10 +1,10 @@
 use crate::config_loader::Settings;
-use crate::data_sync::{FileMetadata, MediaType};
+use crate::data_sync::{FileMetadata, FileMetadataWithTags, MediaType};
 use crate::file_watcher::FileWatcherManager;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{params, Row};
-use std::sync::{Arc, Mutex, PoisonError};
 use serde::Deserialize;
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[derive(thiserror::Error, Debug)]
 pub enum StateError {
@@ -53,20 +53,23 @@ impl SortOption {
     }
 }
 
-fn row_to_file_metadata(row: &Row) -> rusqlite::Result<FileMetadata> {
-    Ok(FileMetadata {
-        path: row.get(0)?,
-        hash: row.get(1)?,
-        media_type: row.get(2)?,
-        mime_type: row.get(3)?,
-        size: row.get(4)?,
-        extension: row.get(5)?,
-        width: row.get(6)?,
-        height: row.get(7)?,
-        duration: row.get(8)?,
-        created_at: row.get(9)?,
-        modified_at: row.get(10)?,
-    })
+fn row_to_file_metadata(row: &Row) -> rusqlite::Result<(u64, FileMetadata)> {
+    Ok((
+        row.get(0)?,
+        FileMetadata {
+            path: row.get(1)?,
+            hash: row.get(2)?,
+            media_type: row.get(3)?,
+            mime_type: row.get(4)?,
+            size: row.get(5)?,
+            extension: row.get(6)?,
+            width: row.get(7)?,
+            height: row.get(8)?,
+            duration: row.get(9)?,
+            created_at: row.get(10)?,
+            modified_at: row.get(11)?,
+        },
+    ))
 }
 
 impl AppState {
@@ -89,7 +92,7 @@ impl AppState {
         &self,
         page_num: u64,
         sort_option: SortOption,
-    ) -> Result<Vec<FileMetadata>, StateError> {
+    ) -> Result<Vec<FileMetadataWithTags>, StateError> {
         let (page_size, offset) = {
             let settings = self.settings.lock()?;
             let page_size = settings.page_size;
@@ -98,13 +101,42 @@ impl AppState {
         };
 
         let conn = self.pool.get()?;
-        let query = format!("SELECT path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at FROM files ORDER BY {} LIMIT ?1 OFFSET ?2", sort_option.as_sql_str());
+        let query = format!("SELECT id, path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at FROM files ORDER BY {} LIMIT ?1 OFFSET ?2", sort_option.as_sql_str());
 
         let mut stmt = conn.prepare(&query)?;
         let files_iter = stmt.query_map(params![page_size, offset], row_to_file_metadata)?;
 
-        let files = files_iter.collect::<rusqlite::Result<_>>()?;
+        let files: Vec<(u64, FileMetadata)> = files_iter.collect::<rusqlite::Result<_>>()?;
 
-        Ok(files)
+        let mut stmt = conn.prepare_cached(
+            "SELECT name FROM tags INNER JOIN files_tags ON id = tag_id WHERE file_id = ?",
+        )?;
+
+        let files_with_tags = files
+            .into_iter()
+            .map(
+                |(id, file_metadata)| -> rusqlite::Result<FileMetadataWithTags> {
+                    let tags_iter = stmt.query_map(params![id], |row| row.get(0))?;
+                    let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
+                    Ok(FileMetadataWithTags {
+                        file_metadata,
+                        tags,
+                    })
+                },
+            )
+            .filter_map(|file| file.ok())
+            .collect();
+
+        Ok(files_with_tags)
     }
+
+    /*pub fn get_tags(&self) -> Result<Vec<String>, StateError> {
+        let conn = self.pool.get()?;
+        let mut stmt = conn.prepare("SELECT name FROM tags ORDER BY name ASC")?;
+        let tags_iter = stmt.query_map([], |row| row.get(0))?;
+
+        let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
+
+        Ok(tags)
+    }*/
 }

@@ -76,6 +76,13 @@ pub struct FileMetadata {
     pub modified_at: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct FileMetadataWithTags{
+    #[serde(flatten)]
+    pub file_metadata: FileMetadata,
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug)]
 struct DbFilePiece {
     modified_at: u64,

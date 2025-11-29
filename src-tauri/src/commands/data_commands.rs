@@ -1,14 +1,18 @@
 use crate::app_state::{AppState, SortOption};
 use crate::application_error::ApplicationError;
 use crate::data_sync;
-use crate::data_sync::FileMetadata;
+use crate::data_sync::FileMetadataWithTags;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Emitter;
 
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
-pub fn get_files_by_page(state: tauri::State<AppState>, page_num: u64, sort_option: SortOption) -> Vec<FileMetadata> {
+pub fn get_files_by_page(
+    state: tauri::State<AppState>,
+    page_num: u64,
+    sort_option: SortOption,
+) -> Vec<FileMetadataWithTags> {
     state.get_page(page_num, sort_option).unwrap_or_default()
 }
 
