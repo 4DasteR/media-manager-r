@@ -5,7 +5,7 @@
 
     let {mediaFileData, settings} = $props<{ mediaFileData: MediaFileRaw, settings: Settings }>()
 
-    const mediaFile = $derived({
+    const mediaFile: MediaFile = $derived({
         ...mediaFileData,
         created_at: new Date(mediaFileData.created_at * 1000),
         modified_at: new Date(mediaFileData.modified_at * 1000),

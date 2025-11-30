@@ -10,6 +10,7 @@ export interface MediaFileRaw {
     duration: number
     created_at: number
     modified_at: number
+    tags: string[]
 }
 
 export interface MediaFile {
@@ -24,6 +25,7 @@ export interface MediaFile {
     duration: number
     created_at: Date // num * 1000
     modified_at: Date // num * 1000
+    tags: string[]
 }
 
 export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"

@@ -17,6 +17,11 @@ pub fn get_files_by_page(
 }
 
 #[tauri::command]
+pub fn get_tags(state: tauri::State<AppState>) -> Vec<String>{
+    state.get_tags().unwrap_or_default()
+}
+
+#[tauri::command]
 pub fn start_sync(
     state: tauri::State<AppState>,
     app_handle: tauri::AppHandle,

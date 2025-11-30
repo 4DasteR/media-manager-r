@@ -19,6 +19,7 @@
 
     const unlistenThumbnailPromise = listen('thumbnail-generation', async (event) => {
         // await getMediaFiles() this wont work cuz mediafiles is updated with unlistenSync so it won't reflect changes
+        event
     })
 
     const getMediaFiles = async () => {

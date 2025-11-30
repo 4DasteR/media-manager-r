@@ -4,6 +4,7 @@ use crate::file_watcher::FileWatcherManager;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::params;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 #[derive(thiserror::Error, Debug)]
@@ -126,13 +127,27 @@ impl AppState {
         Ok(files)
     }
 
-    /*pub fn get_tags(&self) -> Result<Vec<String>, StateError> {
+    pub fn get_tags(&self) -> Result<Vec<String>, StateError> {
         let conn = self.pool.get()?;
         let mut stmt = conn.prepare("SELECT name FROM tags ORDER BY name ASC")?;
         let tags_iter = stmt.query_map([], |row| row.get(0))?;
 
         let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
-
         Ok(tags)
-    }*/
+    }
+
+    pub fn get_tags_with_count(&self) -> Result<HashMap<String, u64>, StateError> {
+        let conn = self.pool.get()?;
+        let mut stmt = conn.prepare(
+            "SELECT name, COUNT(tag_id)
+                FROM tags
+                LEFT JOIN files_tags ON tag_id = id
+                GROUP BY name
+                ORDER BY name ASC",
+        )?;
+        let tags_iter = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+
+        let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
+        Ok(tags)
+    }
 }

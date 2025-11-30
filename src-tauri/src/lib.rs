@@ -63,6 +63,7 @@ pub fn run() {
             start_sync,
             sync_thumbnails,
             thumbnail_exists,
+            get_tags,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
