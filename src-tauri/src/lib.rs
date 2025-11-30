@@ -1,9 +1,11 @@
+#![allow(dead_code)]
 mod app_state;
 mod application_error;
 mod commands;
 mod config_loader;
 mod data_sync;
 mod file_watcher;
+mod tags_operations;
 mod thumbnail_gen;
 mod util;
 
@@ -57,13 +59,16 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            get_files_by_page,
+            get_page,
             get_settings,
             update_settings,
             start_sync,
             sync_thumbnails,
             thumbnail_exists,
             get_tags,
+            add_tags,
+            delete_tag,
+            get_thumbnails_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

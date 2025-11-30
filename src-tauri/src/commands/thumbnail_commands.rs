@@ -14,6 +14,18 @@ use tauri::Emitter;
 static THUMBNAIL_GEN_FLAG: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
+pub fn get_thumbnails_dir(
+    state: tauri::State<AppState>,
+    app_handle: tauri::AppHandle,
+) -> Result<String, ApplicationError> {
+    get_dir_or_app_data(
+        &state.settings.lock()?.thumbnails_dir,
+        &app_handle,
+        THUMBNAIL_PREFIX,
+    )
+}
+
+#[tauri::command]
 pub fn thumbnail_exists(
     state: tauri::State<AppState>,
     app_handle: tauri::AppHandle,

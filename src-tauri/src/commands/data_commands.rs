@@ -2,13 +2,14 @@ use crate::app_state::{AppState, SortOption};
 use crate::application_error::ApplicationError;
 use crate::data_sync;
 use crate::data_sync::FileMetadataWithTags;
+use crate::tags_operations;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Emitter;
 
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
-pub fn get_files_by_page(
+pub fn get_page(
     state: tauri::State<AppState>,
     page_num: u64,
     sort_option: SortOption,
@@ -17,8 +18,30 @@ pub fn get_files_by_page(
 }
 
 #[tauri::command]
-pub fn get_tags(state: tauri::State<AppState>) -> Vec<String>{
+pub fn get_tags(state: tauri::State<AppState>) -> Vec<String> {
     state.get_tags().unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn add_tags(state: tauri::State<AppState>, tags: Vec<String>) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    tags_operations::insert_tags_into_db(&mut conn, &tags)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_tag(state: tauri::State<AppState>, tag: String) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    tags_operations::delete_tag_from_db(&mut conn, tag)?;
+    Ok(())
 }
 
 #[tauri::command]

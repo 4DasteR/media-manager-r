@@ -11,7 +11,7 @@ pub fn get_settings(state: tauri::State<AppState>) -> Result<Settings, Applicati
     Ok(state.settings.lock()?.clone())
 }
 
-#[tauri::command(rename_all = "snake_case")]
+#[tauri::command]
 pub fn update_settings(
     state: tauri::State<AppState>,
     app_handle: tauri::AppHandle,

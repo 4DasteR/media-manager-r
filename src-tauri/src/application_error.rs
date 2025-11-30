@@ -18,6 +18,9 @@ pub enum ApplicationError {
     Config(#[from] crate::config_loader::ConfigError),
 
     #[error(transparent)]
+    Tag(#[from] crate::tags_operations::TagError),
+
+    #[error(transparent)]
     Io(#[from] io::Error),
 
     #[error("{0}")]
@@ -79,6 +82,11 @@ impl serde::Serialize for ApplicationError {
             },
             ApplicationError::Config(e) => ErrorResponse {
                 error_type: "Config".to_string(),
+                message: e.to_string(),
+                source: e.source().map(|s| s.to_string()),
+            },
+            ApplicationError::Tag(e) => ErrorResponse {
+                error_type: "Tag".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
