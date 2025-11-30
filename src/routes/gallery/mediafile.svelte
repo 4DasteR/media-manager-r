@@ -2,6 +2,7 @@
     import {convertFileSrc, invoke} from "@tauri-apps/api/core";
     import type {MediaFile, MediaFileRaw, Settings} from '../structures/types';
     import {appDataDir} from "@tauri-apps/api/path";
+    import * as CMD from '../structures/commands'
 
     let {mediaFileData, settings} = $props<{ mediaFileData: MediaFileRaw, settings: Settings }>()
 
@@ -15,11 +16,13 @@
     let thumbnailExists = $state<boolean>(false)
 
     const loadThumbnailDir = async () => {
-        thumbnail_dir = settings.thumbnails_dir || await appDataDir()
+        const result = await CMD.getThumbnailsDir()
+        if(result.success) thumbnail_dir = result.data
     }
 
     const checkThumbnail = async () => {
-        thumbnailExists = await invoke("thumbnail_exists", {hash: mediaFile.hash})
+        const result = await CMD.thumbnailExists(mediaFile.hash)
+        if(result.success) thumbnailExists = result.data
     }
 
     $effect(() => {

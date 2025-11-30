@@ -4,6 +4,7 @@
     import MediaFile from "./mediafile.svelte"
     import {listen} from "@tauri-apps/api/event";
     import {onDestroy} from 'svelte';
+    import * as CMD from "../structures/commands";
 
     let pageNum: number = $state(1)
     let mediaFileDataArr: MediaFileRaw[] = $state([])
@@ -17,25 +18,23 @@
         }
     })
 
-    const unlistenThumbnailPromise = listen('thumbnail-generation', async (event) => {
+    /*const unlistenThumbnailPromise = listen('thumbnail-generation', async (event) => {
         // await getMediaFiles() this wont work cuz mediafiles is updated with unlistenSync so it won't reflect changes
         event
-    })
+    })*/
 
     const getMediaFiles = async () => {
-        mediaFileDataArr = await invoke('get_files_by_page', {pageNum, sortOption})
+        mediaFileDataArr = await CMD.getPage(pageNum, sortOption)
     }
 
     const getSettings = async () => {
-        settings = await invoke('get_settings')
+        const result = await CMD.getSettings()
+        if (result.success) settings = result.data
     }
 
     const syncThumbnails = async () => {
-        try {
-            await invoke<null>('sync_thumbnails')
-        } catch (e) {
-            $inspect(e as ApplicationError)
-        }
+        const result = await CMD.syncThumbnails()
+        if(!result.success) $inspect(result.error)
     }
 
     $effect(() => {
@@ -47,9 +46,9 @@
 
     onDestroy(async () => {
         const unlistenSync = await unlistenSyncPromise
-        const unlistenThumbnail = await unlistenThumbnailPromise
+        // const unlistenThumbnail = await unlistenThumbnailPromise
         unlistenSync()
-        unlistenThumbnail()
+        // unlistenThumbnail()
     })
 </script>
 

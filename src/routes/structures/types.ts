@@ -39,7 +39,7 @@ export interface Settings {
     thumbnails_dir?: string
 }
 
-export type Error = "DataSync" | "State" | "Thumbnail" | "Config" | "IO" | "Poison" | "Tauri" | "Other"
+export type Error = "DataSync" | "State" | "Thumbnail" | "Config" | "Tag" | "IO" | "Poison" | "Tauri" | "Other"
 
 export interface ApplicationError {
     error_type: Error;

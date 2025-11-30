@@ -1,4 +1,5 @@
 <script>
+    import '../global.scss'
     import Gallery from "./gallery/gallery.svelte"
     import Sidebar from "./sidebar.svelte";
     import {listen} from "@tauri-apps/api/event"
@@ -33,9 +34,17 @@
     })
 
 </script>
+<style>
+    #container{
+        width: 100%;
+        height: 100%;
+    }
+</style>
 <!--<Sidebar />-->
 {#if fileSynced}
-    <Gallery/>
+    <div id="container">
+        <Gallery/>
+    </div>
 {:else}
     <p>Syncing files...</p>
 {/if}
