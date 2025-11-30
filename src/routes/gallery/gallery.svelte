@@ -1,10 +1,10 @@
 <script lang="ts">
     import {invoke} from "@tauri-apps/api/core"
-    import type {ApplicationError, MediaFileRaw, Settings, SortOption} from "../structures/types"
+    import type {ApplicationError, MediaFileRaw, Settings, SortOption} from "../../structures/types"
     import MediaFile from "./mediafile.svelte"
     import {listen} from "@tauri-apps/api/event";
     import {onDestroy} from 'svelte';
-    import * as CMD from "../structures/commands";
+    import * as CMD from "../../structures/commands";
 
     let pageNum: number = $state(1)
     let mediaFileDataArr: MediaFileRaw[] = $state([])

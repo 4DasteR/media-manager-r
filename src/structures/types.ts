@@ -30,7 +30,7 @@ export interface MediaFile {
 
 export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"
 
-export type Theme = "light" | "dark"
+export type Theme = "light" | "dark" | "warm"
 
 export interface Settings {
     directories: string[]

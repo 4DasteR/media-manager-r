@@ -1,8 +1,8 @@
 <script lang="ts">
     import {convertFileSrc, invoke} from "@tauri-apps/api/core";
-    import type {MediaFile, MediaFileRaw, Settings} from '../structures/types';
+    import type {MediaFile, MediaFileRaw, Settings} from '../../structures/types';
     import {appDataDir} from "@tauri-apps/api/path";
-    import * as CMD from '../structures/commands'
+    import * as CMD from '../../structures/commands'
 
     let {mediaFileData, settings} = $props<{ mediaFileData: MediaFileRaw, settings: Settings }>()
 
