@@ -21,6 +21,7 @@ pub enum ConfigError {
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
     Light,
+    Warm,
     Dark,
 }
 
