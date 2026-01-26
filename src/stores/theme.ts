@@ -1,13 +1,15 @@
-import { writable, derived, type Writable, type Readable } from 'svelte/store'
-import type { Theme } from '../structures/types'
+import {derived, type Readable, type Writable, writable} from 'svelte/store'
+import type {Theme} from '../structures/types'
 
 // Type definitions
 type ColorScheme = {
-    primary: string
+    primary: string,
+    primaryGradient: string,
     secondary: string
     background: string
     text: string
     accent: string
+    sidebar: string
 }
 
 type ColorSchemes = Record<Theme, ColorScheme>
@@ -16,24 +18,30 @@ type ColorSchemes = Record<Theme, ColorScheme>
 const colorSchemes: ColorSchemes = {
     light: {
         primary: '#3498db',
+        primaryGradient: '#400b9a',
         secondary: '#2ecc71',
         background: '#ffffff',
         text: '#333333',
-        accent: '#e74c3c'
+        accent: '#e74c3c',
+        sidebar: "#fff"
     },
     warm: {
         primary: '#e67e22',
+        primaryGradient: '#882305',
         secondary: '#d35400',
         background: '#fef9e7',
         text: '#34495e',
-        accent: '#e74c3c'
+        accent: '#e74c3c',
+        sidebar: "#fff"
     },
     dark: {
-        primary: '#9b59b6',
-        secondary: '#8e44ad',
-        background: '#1a1a2e',
-        text: '#eaeaea',
-        accent: '#e74c3c'
+        primary: '#400b9a',
+        primaryGradient: '#020c8a',
+        secondary: '#9575cd',
+        background: '#16162a',
+        text: '#e8e8e8',
+        accent: '#ff7675',
+        sidebar: "#fff"
     }
 }
 

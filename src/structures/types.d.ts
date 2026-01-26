@@ -1,4 +1,7 @@
+export type WindowMode = "gallery" | "tags"
+
 export interface MediaFileRaw {
+    file_id: number
     path: string
     hash: string
     media_type: string
@@ -13,20 +16,40 @@ export interface MediaFileRaw {
     tags: string[]
 }
 
-export interface MediaFile {
+interface MediaFileBase {
+    file_id: number
     path: string
     hash: string
-    media_type: string
     mime_type: string
     size: number
     extension: string
-    width: number
-    height: number
-    duration: number
-    created_at: Date // num * 1000
-    modified_at: Date // num * 1000
+    created_at: Date
+    modified_at: Date
     tags: string[]
 }
+
+interface Dimensions {
+    width: number
+    height: number
+}
+
+interface Duration {
+    duration: number
+}
+
+export interface ImageFile extends MediaFileBase, Dimensions {
+    media_type: "image"
+}
+
+export interface AudioFile extends MediaFileBase, Duration {
+    media_type: "audio"
+}
+
+export interface VideoFile extends MediaFileBase, Dimensions, Duration {
+    media_type: "video"
+}
+
+export type MediaFile = ImageFile | AudioFile | VideoFile
 
 export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"
 
@@ -50,3 +73,10 @@ export interface ApplicationError {
 export type Result<T, E = ApplicationError> =
     | { success: true; data: T }
     | { success: false; error: E };
+
+export interface Resolution {
+    width: number;
+    height: number;
+    name: string;
+    aliases?: string[];
+}

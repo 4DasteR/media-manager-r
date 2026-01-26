@@ -1,32 +1,23 @@
 <script lang="ts">
     import '../global.scss'
-    import Gallery from "./gallery/gallery.svelte"
-    import Sidebar from "./sidebar.svelte";
+    import Gallery from "./gallery/Gallery.svelte"
+    import Sidebar from "../fragments/Sidebar.svelte";
+    import Menu from "../fragments/Menu.svelte"
     import {listen} from "@tauri-apps/api/event"
-    import {invoke} from "@tauri-apps/api/core"
-    import {initTheme} from '../stores/theme'
-    import {getSettings} from "../structures/commands.js";
+    import {startSync, syncThumbnails} from "../structures/commands";
 
     let fileSynced = $state(false)
 
     $effect(() => {
         const setupSync = async () => {
-            const result = await getSettings()
-            if(result.success){
-               initTheme(result.data.theme)
-            }else{
-                initTheme()
-            }
-
             const unlisten = await listen('sync-completed', (event) => {
-                fileSynced = event.payload as boolean
+                syncThumbnails().then(() => {
+                    fileSynced = event.payload as boolean
+                })
             })
 
-            try {
-                await invoke('start_sync')
-            } catch (_) {
-                fileSynced = false
-            }
+            const sync = await startSync()
+            if (!sync.success) fileSynced = false
 
             return () => {
                 unlisten()
@@ -42,26 +33,43 @@
         }
     })
 
-    /*function changeTheme(newTheme) {
-        applyTheme(newTheme)
-
-        // Optionally save to backend
-        invoke('save_settings', { settings: { theme: newTheme } })
-            .catch(console.error)
-    }*/
-
 </script>
-<style>
-    #container{
-        width: 100%;
-        height: 100%;
-    }
-</style>
-<!--<Sidebar />-->
+
 {#if fileSynced}
     <div id="container">
-        <Gallery/>
+        <div id="menu">
+            <Menu/>
+        </div>
+        <main>
+            <Sidebar/>
+            <Gallery/>
+        </main>
     </div>
 {:else}
     <p>Syncing files...</p>
 {/if}
+
+<style>
+    #container {
+        display: flex;
+        flex-direction: column;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        user-select: none;
+
+        #menu {
+            width: 102%;
+            height: min(3vw, 4rem);
+            /*box-shadow: 0 min(.125vw, .15rem) min(.3vw, .35rem) min(.05vw, .6rem) #00000045;*/
+        }
+
+        main {
+            display: flex;
+            width: 100%;
+            height: calc(100% - min(3vw, 4rem));
+            flex-direction: row;
+            overflow: hidden;
+        }
+    }
+</style>
