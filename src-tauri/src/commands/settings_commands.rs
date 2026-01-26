@@ -17,26 +17,20 @@ pub fn update_settings(
     app_handle: tauri::AppHandle,
     directories: Vec<String>,
     thumbnails_dir: Option<String>,
-    page_size: u64,
 ) -> Result<bool, ApplicationError> {
     let (needs_rescan, needs_thumbnail_move, old_thumbnails_dir) = {
         let mut settings = state.settings.lock()?;
 
         let directories_changed = settings.directories != directories;
-        let page_size_changed = settings.page_size != page_size;
         let thumbnails_dir_changed = settings.thumbnails_dir != thumbnails_dir;
         let old_thumbnails_dir = settings.thumbnails_dir.clone();
 
-        if !directories_changed && !page_size_changed && !thumbnails_dir_changed {
+        if !directories_changed && !thumbnails_dir_changed {
             return Ok(false);
         }
 
         if directories_changed {
             settings.directories = directories.clone();
-        }
-
-        if page_size_changed {
-            settings.page_size = page_size.max(12).min(18);
         }
 
         if thumbnails_dir_changed {

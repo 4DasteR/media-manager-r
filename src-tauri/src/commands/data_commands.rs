@@ -12,9 +12,12 @@ static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 pub fn get_page(
     state: tauri::State<AppState>,
     page_num: u64,
+    page_size: u64,
     sort_option: SortOption,
 ) -> Vec<FileMetadataWithTags> {
-    state.get_page(page_num, sort_option).unwrap_or_default()
+    state
+        .get_page(page_num, page_size, sort_option)
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -42,6 +45,12 @@ pub fn delete_tag(state: tauri::State<AppState>, tag: String) -> Result<(), Appl
     };
     tags_operations::delete_tag_from_db(&mut conn, tag)?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_additional_data(state: tauri::State<AppState>) -> Result<u64, ApplicationError> {
+    let total = state.get_files_total_count()?;
+    Ok(total)
 }
 
 #[tauri::command]

@@ -52,7 +52,7 @@ impl From<String> for ThumbnailError {
 }
 
 const DEFAULT_QUALITY: f32 = 90.0;
-const VIDEO_SEEK_TIME: &'static str = "00:00:05";
+const VIDEO_SEEK_TIME: &'static str = "00:00:15";
 
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;

@@ -73,20 +73,16 @@ impl AppState {
     pub fn get_page(
         &self,
         page_num: u64,
+        page_size: u64,
         sort_option: SortOption,
     ) -> Result<Vec<FileMetadataWithTags>, StateError> {
-        let (page_size, offset) = {
-            let settings = self.settings.lock()?;
-            let page_size = settings.page_size;
-            let offset = page_num.saturating_sub(1) * page_size;
-            (page_size, offset)
-        };
+        let offset = page_num.saturating_sub(1) * page_size;
 
         let conn = self.pool.get()?;
 
         let query = format!(
             "SELECT
-                path, hash, media_type, mime_type, size,
+                f.id, path, hash, media_type, mime_type, size,
                 extension, width, height, duration, created_at, modified_at,
                 GROUP_CONCAT(name) as tag_names
             FROM files f
@@ -100,24 +96,25 @@ impl AppState {
 
         let mut stmt = conn.prepare(&query)?;
         let files_iter = stmt.query_map(params![page_size, offset], |row| {
-            let tag_names: Option<String> = row.get(11)?;
+            let tag_names: Option<String> = row.get(12)?;
             let tags = tag_names
                 .map(|names| names.split(',').map(String::from).collect())
                 .unwrap_or_default();
 
             Ok(FileMetadataWithTags {
+                file_id: row.get(0)?,
                 file_metadata: FileMetadata {
-                    path: row.get(0)?,
-                    hash: row.get(1)?,
-                    media_type: row.get(2)?,
-                    mime_type: row.get(3)?,
-                    size: row.get(4)?,
-                    extension: row.get(5)?,
-                    width: row.get(6)?,
-                    height: row.get(7)?,
-                    duration: row.get(8)?,
-                    created_at: row.get(9)?,
-                    modified_at: row.get(10)?,
+                    path: row.get(1)?,
+                    hash: row.get(2)?,
+                    media_type: row.get(3)?,
+                    mime_type: row.get(4)?,
+                    size: row.get(5)?,
+                    extension: row.get(6)?,
+                    width: row.get(7)?,
+                    height: row.get(8)?,
+                    duration: row.get(9)?,
+                    created_at: row.get(10)?,
+                    modified_at: row.get(11)?,
                 },
                 tags,
             })
@@ -125,6 +122,14 @@ impl AppState {
 
         let files = files_iter.collect::<rusqlite::Result<_>>()?;
         Ok(files)
+    }
+
+    pub fn get_files_total_count(&self) -> Result<u64, StateError> {
+        let conn = self.pool.get()?;
+        let mut stmt = conn.prepare("SELECT COUNT(*) FROM files")?;
+
+        let count = stmt.query_row([], |row| row.get(0))?;
+        Ok(count)
     }
 
     pub fn get_tags(&self) -> Result<Vec<String>, StateError> {

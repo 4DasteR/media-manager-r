@@ -77,7 +77,8 @@ pub struct FileMetadata {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct FileMetadataWithTags{
+pub struct FileMetadataWithTags {
+    pub file_id: u64,
     #[serde(flatten)]
     pub file_metadata: FileMetadata,
     pub tags: Vec<String>,

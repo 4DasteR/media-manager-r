@@ -28,7 +28,6 @@ pub enum Theme {
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Settings {
     pub directories: Vec<String>,
-    pub page_size: u64,
     pub thumbnails_dir: Option<String>,
     pub theme: Theme,
 }
@@ -37,7 +36,6 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             directories: Vec::new(),
-            page_size: 12,
             thumbnails_dir: None,
             theme: Theme::Light,
         }
@@ -63,7 +61,6 @@ impl Settings {
         }
 
         let settings = Config::builder()
-            .set_default("page_size", default_settings.page_size)?
             .set_default("directories", default_settings.directories)?
             .set_default("thumbnails_dir", default_settings.thumbnails_dir)?
             .set_default("theme", default_settings.theme.to_string())?
