@@ -2,21 +2,41 @@
   padding: 0;
   margin: 0;
   overflow: hidden;
+  font-family: Inter, serif;
+  color: var(--color-text);
 }
 
 :root {
   // Default fallback values (light theme)
-  --color-primary: #3498db;
-  --color-secondary: #2ecc71;
-  --color-background: #ffffff;
-  --color-text: #333333;
+  --color-primary: #e67e22;
+  --color-primaryGradient: #882305;
+  --color-secondary: #d35400;
+  --color-background: #fef9e7;
+  --color-text: #34495e;
   --color-accent: #e74c3c;
+  --color-sidebar: #fff;
+  --color-secondary-shadow: #d3540055;
 }
 
 body {
   background: var(--color-background);
-  color: var(--color-text);
   width: 100%;
   height: 100%;
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-VariableFont_opsz,wght.ttf') format('truetype-variations');
+  font-weight: 100 900; /* Full weight range supported */
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Italic-VariableFont_opsz,wght.ttf') format('truetype-variations');
+  font-weight: 100 900; /* Full weight range supported */
+  font-style: italic;
+  font-display: swap;
 }
