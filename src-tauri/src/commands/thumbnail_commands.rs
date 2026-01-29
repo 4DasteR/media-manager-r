@@ -1,11 +1,14 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::data_sync;
-use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail, THUMBNAIL_PREFIX};
-use crate::util::{get_cpus, get_dir_or_app_data};
-use rayon::iter::IntoParallelRefIterator;
+use crate::data_sync::MediaType;
+use crate::thumbnail_gen::{
+    delete_thumbnail, generate_thumbnail, get_thumbnail_pool, THUMBNAIL_PREFIX,
+};
+use crate::util::get_dir_or_app_data;
+use ahash::AHashSet;
 use rayon::prelude::*;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -41,6 +44,30 @@ pub fn thumbnail_exists(
 }
 
 #[tauri::command]
+pub fn thumbnails_exist(
+    state: tauri::State<AppState>,
+    app_handle: tauri::AppHandle,
+    hashes: Vec<String>,
+) -> Result<HashMap<String, bool>, ApplicationError> {
+    let thumbnails_dir = get_dir_or_app_data(
+        &state.settings.lock()?.thumbnails_dir,
+        &app_handle,
+        THUMBNAIL_PREFIX,
+    )?;
+    let exist = hashes
+        .iter()
+        .map(|hash| {
+            let thumbnail_path = Path::new(&thumbnails_dir).join(format!("{}.webp", &hash));
+            (
+                hash.clone(),
+                thumbnail_path.exists() && thumbnail_path.is_file(),
+            )
+        })
+        .collect();
+    Ok(exist)
+}
+
+#[tauri::command]
 pub async fn sync_thumbnails(
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
@@ -60,7 +87,7 @@ pub async fn sync_thumbnails(
 
     let _ = fs::create_dir_all(&thumbnails_dir);
 
-    let (data, existing_thumbnails) = tokio::try_join!(
+    let (db_data, existing_thumbnails) = tokio::try_join!(
         async {
             state
                 .get_all_paths_hashes_and_types()
@@ -68,18 +95,19 @@ pub async fn sync_thumbnails(
         },
         async {
             let dir_clone = thumbnails_dir.clone();
-            tauri::async_runtime::spawn_blocking(move || data_sync::get_thumbnails(&dir_clone))
-                .await
-                .map_err(ApplicationError::from)
+            tauri::async_runtime::spawn_blocking(move || -> AHashSet<String> {
+                data_sync::get_thumbnails(&dir_clone).into_iter().collect()
+            })
+            .await
+            .map_err(ApplicationError::from)
         }
     )?;
 
-    let data_hashes: HashSet<String> = data.iter().map(|(_, hash, _)| hash.clone()).collect();
+    let current_db_hashes: AHashSet<&String> = db_data.iter().map(|(_, hash, _)| hash).collect();
 
-    let to_generate: HashSet<&String> = data_hashes.difference(&existing_thumbnails).collect();
-
-    let to_delete: HashSet<String> = existing_thumbnails
-        .difference(&data_hashes)
+    let to_delete: Vec<_> = existing_thumbnails
+        .iter()
+        .filter(|hash| !current_db_hashes.contains(hash))
         .cloned()
         .collect();
 
@@ -90,42 +118,42 @@ pub async fn sync_thumbnails(
         });
     }
 
-    if to_generate.is_empty() {
+    let mut tasks: Vec<_> = db_data
+        .into_iter()
+        .filter(|(_, hash, _)| !existing_thumbnails.contains(hash))
+        .collect();
+
+    if tasks.is_empty() {
         THUMBNAIL_GEN_FLAG.store(false, Ordering::Relaxed);
         return Ok(());
     }
 
-    let filter_hashes = |(_, hash, _): &(_, String, _)| -> bool { to_generate.contains(hash) };
+    tasks.sort_unstable_by(|(path_a, _, type_a), (path_b, _, type_b)| {
+        type_a.cmp(type_b).then_with(|| {
+            let dir_a = Path::new(path_a).parent();
+            let dir_b = Path::new(path_b).parent();
+            dir_a.cmp(&dir_b).then_with(|| path_a.cmp(path_b))
+        })
+    });
 
-    let data_filtered: Vec<_> = match to_generate.len() {
-        0 => Vec::new(),
-        1..1000 => data.into_iter().filter(filter_hashes).collect(),
-        _ => data.into_par_iter().filter(filter_hashes).collect(),
-    };
-
-    let start_time = std::time::Instant::now();
     tauri::async_runtime::spawn_blocking(move || {
         let _ = app_handle.emit("thumbnail-generation", "start");
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(get_cpus())
-            .stack_size(4 * 1024 * 1024)
-            .build()
-            .unwrap();
+        let start_time = std::time::Instant::now();
 
-        for chunk in data_filtered.chunks(20) {
-            pool.install(|| {
-                chunk.par_iter().for_each(|(path, hash, media)| {
-                    let _ = generate_thumbnail(path, media, hash, &thumbnails_dir);
-                });
+        let pool = get_thumbnail_pool();
+
+        pool.install(|| {
+            tasks.into_par_iter().for_each(|(path, hash, media)| {
+                let _ = generate_thumbnail(&path, &media, &hash, &thumbnails_dir);
             });
-        }
+        });
 
         let _ = app_handle.emit("thumbnail-generation", "finish");
-        THUMBNAIL_GEN_FLAG.store(false, Ordering::Relaxed);
-        let total_duration = start_time.elapsed();
+        THUMBNAIL_GEN_FLAG.store(false, Ordering::Release);
+
         println!(
             "Total thumbnail generation completed in {:.2?}",
-            total_duration
+            start_time.elapsed()
         );
     });
 

@@ -1,22 +1,26 @@
 use crate::data_sync::MediaType;
+use crate::util::get_cpus;
 use fast_image_resize::images::Image;
 use fast_image_resize::pixels::PixelType;
 use fast_image_resize::{
-    FilterType, ImageBufferError, ResizeAlg, ResizeError, ResizeOptions, Resizer,
+    CpuExtensions, FilterType, ImageBufferError, ResizeAlg, ResizeError, ResizeOptions, Resizer,
 };
 use ffmpeg_sidecar::paths::ffmpeg_path;
-use image::{ColorType, DynamicImage, ImageError};
+use image::{ColorType, DynamicImage, ImageError, ImageReader};
 use lofty::error::LoftyError;
 use lofty::file::TaggedFileExt;
 use lofty::probe::Probe;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelRefIterator;
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
+use std::cell::RefCell;
 use std::fs;
+use std::fs::File;
 use std::io;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 #[derive(thiserror::Error, Debug)]
 pub enum ThumbnailError {
@@ -51,13 +55,59 @@ impl From<String> for ThumbnailError {
     }
 }
 
-const DEFAULT_QUALITY: f32 = 90.0;
-const VIDEO_SEEK_TIME: &'static str = "00:00:15";
+struct ResizeContext {
+    resizer: Resizer,
+    dst_buffer: Vec<u8>,
+}
 
+impl ResizeContext {
+    fn new() -> Self {
+        let mut resizer = Resizer::new();
+
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            if std::arch::is_x86_feature_detected!("avx2") {
+                resizer.set_cpu_extensions(CpuExtensions::Avx2);
+            } else if std::arch::is_x86_feature_detected!("sse4.1") {
+                resizer.set_cpu_extensions(CpuExtensions::Sse4_1);
+            }
+        }
+
+        #[cfg(target_arch = "aarch64")]
+        unsafe {
+            resizer.set_cpu_extensions(CpuExtensions::Neon);
+        }
+
+        Self {
+            resizer,
+            dst_buffer: Vec::with_capacity((MAX_WIDTH * MAX_HEIGHT * 4) as usize),
+        }
+    }
+}
+
+thread_local! {
+    static RESIZE_CTX: RefCell<ResizeContext> = RefCell::new(ResizeContext::new());
+}
+
+static RESIZE_ALG: std::sync::LazyLock<ResizeOptions> = std::sync::LazyLock::new(|| {
+    ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
+});
+
+static THUMBNAIL_POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
+pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
 
-pub const THUMBNAIL_PREFIX: &'static Option<&str> = &Some("thumbnails");
+pub fn get_thumbnail_pool() -> &'static rayon::ThreadPool {
+    THUMBNAIL_POOL.get_or_init(|| {
+        let num_cpus = get_cpus() - 1;
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(num_cpus.max(1))
+            .build()
+            .expect("Failed to create thumbnail thread pool")
+    })
+}
 
 pub fn sha256(input: &str) -> String {
     let mut hasher = Sha256::new();
@@ -76,8 +126,34 @@ fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
     Ok(())
 }
 
+fn encode_and_save_direct(
+    img: &DynamicImage,
+    hash: &str,
+    output_dir: &str,
+) -> Result<(), ThumbnailError> {
+    let webp_data = match img {
+        DynamicImage::ImageRgb8(rgb) => {
+            webp::Encoder::from_rgb(rgb.as_raw(), img.width(), img.height()).encode(DEFAULT_QUALITY)
+        }
+        DynamicImage::ImageRgba8(rgba) => {
+            webp::Encoder::from_rgba(rgba.as_raw(), img.width(), img.height())
+                .encode(DEFAULT_QUALITY)
+        }
+        _ => {
+            let rgba = img.to_rgba8();
+            webp::Encoder::from_rgba(rgba.as_raw(), img.width(), img.height())
+                .encode(DEFAULT_QUALITY)
+        }
+    };
+
+    let output_path = get_output_path(hash, output_dir);
+    ensure_output_dir(&output_path)?;
+    fs::write(&output_path, &*webp_data)?;
+    Ok(())
+}
+
 fn process_and_save_thumbnail(
-    mut img: DynamicImage,
+    img: DynamicImage,
     hash: &str,
     output_dir: &str,
 ) -> Result<(), ThumbnailError> {
@@ -88,56 +164,49 @@ fn process_and_save_thumbnail(
         return Err("Source image has zero dimensions".into());
     }
 
-    let width_ratio = MAX_WIDTH as f64 / src_width as f64;
-    let height_ratio = MAX_HEIGHT as f64 / src_height as f64;
-    let ratio = width_ratio.min(height_ratio).min(1.0);
+    if src_width <= MAX_WIDTH && src_height <= MAX_HEIGHT {
+        return encode_and_save_direct(&img, hash, output_dir);
+    }
 
-    let new_width = (((src_width as f64) * ratio).round() as u32).max(1);
-    let new_height = (((src_height as f64) * ratio).round() as u32).max(1);
+    let ratio = (MAX_WIDTH as f64 / src_width as f64).min(MAX_HEIGHT as f64 / src_height as f64);
 
-    let mut resizer = Resizer::new();
-    let resize_alg = &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
-    let webp_data = match img.color() {
-        ColorType::Rgb8 => {
-            if let Some(src_buffer) = img.as_mut_rgb8() {
-                let src_image =
-                    Image::from_slice_u8(src_width, src_height, src_buffer, PixelType::U8x3)?;
+    let new_width = ((src_width as f64 * ratio).round() as u32).max(1);
+    let new_height = ((src_height as f64 * ratio).round() as u32).max(1);
 
-                let mut dst_image = Image::new(new_width, new_height, PixelType::U8x3);
-                resizer.resize(&src_image, &mut dst_image, resize_alg)?;
-
-                webp::Encoder::from_rgb(dst_image.buffer(), new_width, new_height)
-                    .encode(DEFAULT_QUALITY)
-            } else {
-                return Err("Failed to convert image to RGB8 buffer".into());
-            }
-        }
-        ColorType::Rgba8 => {
-            if let Some(src_buffer) = img.as_mut_rgba8() {
-                let src_image =
-                    Image::from_slice_u8(src_width, src_height, src_buffer, PixelType::U8x4)?;
-
-                let mut dst_image = Image::new(new_width, new_height, PixelType::U8x4);
-                resizer.resize(&src_image, &mut dst_image, resize_alg)?;
-
-                webp::Encoder::from_rgba(dst_image.buffer(), new_width, new_height)
-                    .encode(DEFAULT_QUALITY)
-            } else {
-                return Err("Failed to convert image to RGBA8 buffer".into());
-            }
-        }
-        _ => {
-            let mut rgba_image = img.to_rgba8();
-            let src_image =
-                Image::from_slice_u8(src_width, src_height, rgba_image.as_mut(), PixelType::U8x4)?;
-
-            let mut dst_image = Image::new(new_width, new_height, PixelType::U8x4);
-            resizer.resize(&src_image, &mut dst_image, resize_alg)?;
-
-            webp::Encoder::from_rgba(dst_image.buffer(), new_width, new_height)
-                .encode(DEFAULT_QUALITY)
-        }
+    let is_rgb = img.color() == ColorType::Rgb8;
+    let (mut src_rgb, mut src_rgba) = if is_rgb {
+        (Some(img.into_rgb8()), None)
+    } else {
+        (None, Some(img.into_rgba8()))
     };
+
+    let webp_data = RESIZE_CTX.with(|ctx_cell| -> Result<webp::WebPMemory, ThumbnailError> {
+        let mut ctx = ctx_cell.borrow_mut();
+        let ResizeContext {
+            resizer,
+            dst_buffer,
+        } = &mut *ctx;
+
+        let (src_slice, pixel_type, channels): (&mut [u8], PixelType, u32) = if is_rgb {
+            (src_rgb.as_mut().unwrap().as_mut(), PixelType::U8x3, 3)
+        } else {
+            (src_rgba.as_mut().unwrap().as_mut(), PixelType::U8x4, 4)
+        };
+
+        let src_image = Image::from_slice_u8(src_width, src_height, src_slice, pixel_type)?;
+
+        dst_buffer.resize((new_width * new_height * channels) as usize, 0);
+        let mut dst_image = Image::from_slice_u8(new_width, new_height, dst_buffer, pixel_type)?;
+
+        resizer.resize(&src_image, &mut dst_image, &*RESIZE_ALG)?;
+
+        Ok(if is_rgb {
+            webp::Encoder::from_rgb(dst_image.buffer(), new_width, new_height)
+        } else {
+            webp::Encoder::from_rgba(dst_image.buffer(), new_width, new_height)
+        }
+        .encode(DEFAULT_QUALITY))
+    })?;
 
     let output_path = get_output_path(hash, output_dir);
     ensure_output_dir(&output_path)?;
@@ -151,7 +220,10 @@ pub fn generate_thumbnail_from_image(
     hash: &str,
     thumbnail_dir: &str,
 ) -> Result<(), ThumbnailError> {
-    let img = image::open(input_path)?;
+    let file = File::open(input_path)?;
+    let reader = BufReader::with_capacity(64 * 1024, file);
+    let img = ImageReader::new(reader).with_guessed_format()?.decode()?;
+
     process_and_save_thumbnail(img, hash, thumbnail_dir)
 }
 
@@ -162,36 +234,38 @@ pub fn generate_thumbnail_from_video(
 ) -> Result<(), ThumbnailError> {
     let ffmpeg_exe = ffmpeg_path();
 
-    let ffmpeg_output = Command::new(&ffmpeg_exe)
-        .args([
-            "-ss",
-            VIDEO_SEEK_TIME, // Seek to 5 seconds
-            "-i",
-            input_path, // Input file
-            "-vframes",
-            "1", // Extract single frame
-            "-f",
-            "image2pipe", // Output format to pipe
-            "-c:v",
-            "png", // Codec for the pipe
-            "-",   // Output to stdout
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()?;
+    for seek_time in ["00:00:15", "00:00:05", "00:00:00"] {
+        let ffmpeg_output = Command::new(&ffmpeg_exe)
+            .args([
+                "-ss",
+                seek_time,
+                "-i",
+                input_path,
+                "-vframes",
+                "1",
+                "-vf",
+                "scale='min(600,iw)':min'(450,ih)':force_original_aspect_ratio=decrease",
+                "-f",
+                "image2pipe",
+                "-c:v",
+                "png",
+                "-",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output();
 
-    if !ffmpeg_output.status.success() {
-        let stderr = String::from_utf8_lossy(&ffmpeg_output.stderr);
-        return Err(format!("ffmpeg failed to extract frame: {}", stderr).into());
+        match ffmpeg_output {
+            Ok(output) if output.status.success() && !output.stdout.is_empty() => {
+                let img = image::load_from_memory(&output.stdout)?;
+                return process_and_save_thumbnail(img, hash, thumbnail_dir);
+            }
+            _ => continue,
+        }
     }
 
-    if ffmpeg_output.stdout.is_empty() {
-        return Err("ffmpeg produced no output to stdout".into());
-    }
-
-    let img = image::load_from_memory(&ffmpeg_output.stdout)?;
-    process_and_save_thumbnail(img, hash, thumbnail_dir)
+    Err("Failed to extract frame from video".into())
 }
 
 pub fn generate_thumbnail_from_audio(
@@ -230,12 +304,14 @@ pub fn generate_thumbnail(
     }
 }
 
-pub fn delete_thumbnail(
-    thumbnail_dir: &str,
-    hashes: HashSet<String>,
-) -> Result<(), ThumbnailError> {
+pub fn delete_thumbnail(thumbnail_dir: &str, hashes: Vec<String>) -> Result<(), ThumbnailError> {
     let delete_file = |hash: &String| -> Result<(), ThumbnailError> {
-        Ok(fs::remove_file(format!("{}/{}.webp", thumbnail_dir, hash))?)
+        let path = format!("{}/{}.webp", thumbnail_dir, hash);
+        match fs::remove_file(path) {
+            Ok(_) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(ThumbnailError::from(e)),
+        }
     };
 
     match hashes.len() {

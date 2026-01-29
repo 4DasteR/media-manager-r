@@ -69,6 +69,8 @@ pub fn run() {
             delete_tag,
             get_thumbnails_dir,
             get_additional_data,
+            get_file,
+            thumbnails_exist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

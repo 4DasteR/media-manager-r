@@ -21,6 +21,15 @@ pub fn get_page(
 }
 
 #[tauri::command]
+pub fn get_file(
+    state: tauri::State<AppState>,
+    file_id: u64,
+) -> Result<FileMetadataWithTags, ApplicationError> {
+    let file = state.get_file(file_id)?;
+    Ok(file)
+}
+
+#[tauri::command]
 pub fn get_tags(state: tauri::State<AppState>) -> Vec<String> {
     state.get_tags().unwrap_or_default()
 }

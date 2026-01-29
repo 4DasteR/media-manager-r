@@ -43,37 +43,28 @@ impl FileWatcherManager {
         let mut debouncer = new_debouncer(
             Duration::from_millis(200),
             None,
-            move |result: DebounceEventResult| {
-                match result {
-                    Ok(events) => {
-                        let has_relevant_events = events.iter().any(|event| {
-                            use notify::EventKind::*;
-                            matches!(event.kind, Create(_) | Modify(_) | Remove(_))
-                        });
+            move |result: DebounceEventResult| match result {
+                Ok(events) => {
+                    let has_relevant_events = events.iter().any(|event| {
+                        use notify::EventKind::*;
+                        matches!(event.kind, Create(_) | Modify(_) | Remove(_))
+                    });
 
-                        if has_relevant_events {
-                            println!("File system changes detected, syncing database...");
-
-                            if let Ok(mut conn) = pool_clone.get() {
-                                match data_sync::sync_database_with_filesystem(
-                                    &mut conn,
-                                    &dirs_clone,
-                                ) {
-                                    Ok(_) => {
-                                        println!("Database sync completed successfully");
-                                        let _ = app_handle.emit("sync-completed", true);
-                                    }
-                                    Err(e) => {
-                                        eprintln!("Database sync failed: {}", e);
-                                        let _ = app_handle.emit("sync-completed", false);
-                                    }
+                    if has_relevant_events {
+                        if let Ok(mut conn) = pool_clone.get() {
+                            match data_sync::sync_database_with_filesystem(&mut conn, &dirs_clone) {
+                                Ok(_) => {
+                                    let _ = app_handle.emit("sync-completed", true);
+                                }
+                                Err(e) => {
+                                    let _ = app_handle.emit("sync-completed", false);
                                 }
                             }
                         }
                     }
-                    Err(errors) => {
-                        eprintln!("File watcher errors: {:?}", errors);
-                    }
+                }
+                Err(errors) => {
+                    eprintln!("File watcher errors: {:?}", errors);
                 }
             },
         )?;
@@ -83,9 +74,6 @@ impl FileWatcherManager {
             let path = Path::new(dir);
             if path.exists() && path.is_dir() {
                 debouncer.watch(path, RecursiveMode::Recursive)?;
-                println!("Watching directory: {}", dir);
-            } else {
-                eprintln!("Directory not found or not a directory: {}", dir);
             }
         }
 
@@ -97,7 +85,6 @@ impl FileWatcherManager {
     pub fn stop(&mut self) {
         if let Some(debouncer) = self.debouncer.take() {
             drop(debouncer);
-            println!("File watcher stopped");
         }
         self.watched_directories.clear();
     }

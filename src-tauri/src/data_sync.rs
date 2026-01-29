@@ -38,14 +38,14 @@ pub enum DataSyncError {
     Other(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, EnumString, AsRefStr)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum MediaType {
-    Image,
-    Video,
-    Audio,
-    Unknown,
+    Video,   //0
+    Audio,   //1
+    Image,   //2
+    Unknown, //3
 }
 
 impl FromSql for MediaType {
