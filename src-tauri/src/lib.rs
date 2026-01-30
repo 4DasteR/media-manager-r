@@ -6,6 +6,7 @@ mod data_sync;
 mod file_watcher;
 mod tags_operations;
 mod thumbnail_gen;
+mod thumbnail_sync;
 mod util;
 
 use crate::app_state::AppState;
@@ -67,10 +68,12 @@ pub fn run() {
             get_tags,
             add_tags,
             delete_tag,
-            get_thumbnails_dir,
             get_additional_data,
             get_file,
             thumbnails_exist,
+            read_thumbnail,
+            read_thumbnails,
+            read_image_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

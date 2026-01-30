@@ -1,46 +1,44 @@
 <script lang="ts">
     import "../../global.scss"
-    import type {MediaFile, Settings, SortOption} from "../../structures/types"
+    import type {MediaFile, Settings, SortOption} from "../../constants/types"
     import MediaCard from "./MediaCard.svelte"
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
+    import {appDataDir} from '@tauri-apps/api/path'
     import {onMount} from 'svelte'
-    import * as CMD from "../../structures/commands"
+    import * as CMD from "../../utilities/commands"
+    import {galleryState, view} from "../../stores/general.svelte";
+    import {createDebounce} from "../../utilities/util";
+    import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery";
 
-    let pageNum = $state(1)
-    let pageSize = $state(12)
-    let columns = $state(6)
+    //Logic
     let mediaFileDataArr: MediaFile[] = $state([])
-    let settings: Settings | null = $state(null)
-    let sortOption: SortOption = $state("Newest")
-    let thumbnailGenerationFlip = $state(false)
-    let thumbnail_dir: string = $state('')
+    let settings: Settings | undefined = $state()
     let totalFiles: number = $state(0)
+    let defaultThumbnailDir: string = $state('')
+    const thumbnailDir: string = $derived(settings?.thumbnails_dir ?? defaultThumbnailDir)
+
+    //UI
     let goToPageInput: number = $state(1)
     let dropdownOpen = $state(false)
     let menuPosition = $state({top: 0, left: 0, width: 0})
+    let thumbnailsExist: Record<string, boolean> = $state({})
+
+    //HTML References
     let galleryDiv: HTMLDivElement | undefined = $state()
     let dropdownRef: HTMLDivElement | undefined = $state()
     let dropdownTriggerRef: HTMLButtonElement | undefined = $state()
-    const totalPages: number = $derived(Math.ceil(totalFiles / pageSize))
 
-    const sortOptions = ["Newest", "Oldest", "Largest", "Smallest", "Name"] as const
-
-    const LAYOUT = {
-        CARD_WIDTH: 215.047,
-        CARD_HEIGHT: 338.016,
-        GAP: 14.4,
-        SETTINGS_HEIGHT: 44,
-        PAGE_CONTROLS_HEIGHT: 40,
-        MIN_COLUMNS: 6,
-        MAX_COLUMNS: 8,
-        MIN_ROWS: 2,
-        MAX_ROWS: 3,
-        MAX_PAGE_SIZE: 24,
-        DEBOUNCE_MS: 150,
-    } as const
-
-    let resizeTimeout: ReturnType<typeof setTimeout> | null = null
-    let debounceTimeout: ReturnType<typeof setTimeout> | null = null
+    //Pages
+    const totalPages: number = $derived(Math.ceil(totalFiles / galleryState.pageSize))
+    const showFirstPage = $derived(totalPages > 7 && galleryState.pageNum > 4);
+    const showLastPage = $derived(totalPages > 7 && galleryState.pageNum < totalPages - 3);
+    const visiblePages = $derived.by(() => {
+        if (totalPages <= 7) return Array.from({length: totalPages}, (_, i) => i + 1)
+        const pageNum = galleryState.pageNum
+        if (pageNum <= 4) return [1, 2, 3, 4, 5]
+        if (pageNum >= totalPages - 3) return [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
+        return [pageNum - 2, pageNum - 1, pageNum, pageNum + 1, pageNum + 2]
+    })
 
     const calculateLayout = (width: number, height: number) => {
         const availableHeight = height - LAYOUT.SETTINGS_HEIGHT - LAYOUT.PAGE_CONTROLS_HEIGHT
@@ -52,36 +50,25 @@
         const rows = Math.min(LAYOUT.MAX_ROWS, Math.max(LAYOUT.MIN_ROWS, rawRows))
         const size = Math.min(LAYOUT.MAX_PAGE_SIZE, cols * rows)
 
-        return {size, cols}
-    }
-
-    const calculateNewPageNumber = (oldPageNumber: number, oldPageSize: number, newPageSize: number): number => {
-        const firstElementIndex = (oldPageNumber - 1) * oldPageSize
-        return Math.floor(firstElementIndex / newPageSize) + 1
+        return {size, cols, rows}
     }
 
     const handleResize = (width: number, height: number) => {
-        const {size, cols} = calculateLayout(width, height)
-        const newPageNumber = calculateNewPageNumber(pageNum, pageSize, size)
-        if (size !== pageSize || cols !== columns) {
-            pageSize = size
-            columns = cols
-            pageNum = newPageNumber
-        }
+        const {size, cols, rows} = calculateLayout(width, height)
+        if (size === galleryState.pageSize && cols === galleryState.columns) return
+
+        const firstElementIndex = (galleryState.pageNum - 1) * galleryState.pageSize
+        galleryState.pageSize = size
+        galleryState.columns = cols
+        galleryState.rows = rows
+        galleryState.pageNum = Math.floor(firstElementIndex / size) + 1
     }
 
-    const debouncedResize = (width: number, height: number) => {
-        if (resizeTimeout) clearTimeout(resizeTimeout)
-        resizeTimeout = setTimeout(() => handleResize(width, height), LAYOUT.DEBOUNCE_MS)
-    }
+    const debouncedResize = createDebounce(handleResize, LAYOUT.DEBOUNCE_MS)
+    const debouncedPageNav = createDebounce((action: () => void) => action(), 100)
 
     const getMediaFiles = async (page: number, size: number, sort: SortOption) => {
         mediaFileDataArr = await CMD.getPage(page, size, sort)
-    }
-
-    const loadThumbnailDir = async () => {
-        const result = await CMD.getThumbnailsDir()
-        if (result.success) thumbnail_dir = result.data
     }
 
     const getTotalFilesData = async () => {
@@ -94,105 +81,90 @@
         if (!result.success) console.error(result.error)
     }
 
-    const prevPage = () => {
-        if (pageNum > 1) {
-            pageNum--
-            goToPageInput = pageNum
-        }
+    const checkThumbnailsExist = async () => {
+        if (mediaFileDataArr.length === 0) return
+        /*const hashes = mediaFileDataArr.map(f => f.hash)
+        const currentHashes = Object.keys(thumbnailsExist)
+        const absent = hashes.map(h => currentHashes.includes(h)).includes(false)
+        if (absent) {
+            const result = await CMD.thumbnailsExist(mediaFileDataArr.map(f => f.hash))
+            if (result.success) cacheThumbnailsExist(result.data)
+        }*/
+        const result = await CMD.thumbnailsExist(mediaFileDataArr.map(f => f.hash))
+        if (result.success) thumbnailsExist = result.data//cacheThumbnailsExist(result.data)
     }
 
-    const nextPage = () => {
-        if (pageNum < totalPages) {
-            pageNum++
-            goToPageInput = pageNum
-        }
+    const loadInitialData = async () => {
+        const [settingsResult, defaultThumbnailDirectory] = await Promise.all([
+            CMD.getSettings(),
+            appDataDir(),
+            getTotalFilesData(),
+            checkThumbnailsExist()
+        ])
+
+        if (settingsResult.success) settings = settingsResult.data
+        defaultThumbnailDir = defaultThumbnailDirectory
+    }
+
+    const cacheThumbnailsExist = (exists: Record<string, boolean>) => {
+        if (Object.keys(thumbnailsExist).length >= galleryState.pageSize * 5) thumbnailsExist = exists
+        else thumbnailsExist = {...thumbnailsExist, ...exists}
     }
 
     const setPage = (page: number) => {
-        pageNum = page
+        galleryState.pageNum = page
         goToPageInput = page
     }
 
-    const goToPage = () => {
-        pageNum = Math.max(1, Math.min(totalPages || 1, goToPageInput))
-        goToPageInput = pageNum
+    const prevPage = () => {
+        if (galleryState.pageNum > 1) setPage(galleryState.pageNum - 1)
     }
+
+    const nextPage = () => {
+        if (galleryState.pageNum < totalPages) setPage(galleryState.pageNum + 1)
+    }
+
+    const goToPage = () => setPage(Math.max(1, Math.min(totalPages || 1, goToPageInput)))
 
     const handleGoToKeydown = (e: KeyboardEvent) => {
         if (e.key === 'Enter') goToPage()
     }
 
-    const getVisiblePages = (): number[] => {
-        if (totalPages <= 7) {
-            return Array.from({length: totalPages}, (_, i) => i + 1)
-        }
-
-        if (pageNum <= 4) {
-            return [1, 2, 3, 4, 5]
-        }
-
-        if (pageNum >= totalPages - 3) {
-            return [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
-        }
-
-        return [pageNum - 2, pageNum - 1, pageNum, pageNum + 1, pageNum + 2]
-    }
-
-    const showFirstPage = (): boolean => {
-        return totalPages > 7 && pageNum > 4
-    }
-
-    const showLastPage = (): boolean => {
-        return totalPages > 7 && pageNum < totalPages - 3
-    }
-
     const updateMenuPosition = () => {
         if (dropdownTriggerRef) {
             const rect = dropdownTriggerRef.getBoundingClientRect()
-            menuPosition = {
-                top: rect.bottom,
-                left: rect.left,
-                width: rect.width
-            }
+            menuPosition = {top: rect.bottom, left: rect.left, width: rect.width}
         }
     }
 
     const toggleDropdown = () => {
-        if (!dropdownOpen) {
-            updateMenuPosition()
-        }
+        if (!dropdownOpen) updateMenuPosition()
         dropdownOpen = !dropdownOpen
     }
 
     const selectOption = (option: SortOption) => {
-        sortOption = option
+        galleryState.sortOption = option
         dropdownOpen = false
     }
 
     const handleDropdownKeydown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-            dropdownOpen = false
-            return
-        }
-
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            toggleDropdown()
-            return
-        }
-
-        if (!dropdownOpen) return
-
-        const currentIndex = sortOptions.findIndex(opt => opt === sortOption)
-
-        if (e.key === 'ArrowDown') {
-            e.preventDefault()
-            const nextIndex = (currentIndex + 1) % sortOptions.length
-            sortOption = sortOptions[nextIndex]
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault()
-            const prevIndex = (currentIndex - 1 + sortOptions.length) % sortOptions.length
-            sortOption = sortOptions[prevIndex]
+        switch (e.key) {
+            case 'Escape':
+                dropdownOpen = false
+                break
+            case 'Enter':
+            case ' ':
+                e.preventDefault()
+                toggleDropdown()
+                break
+            case 'ArrowDown':
+            case 'ArrowUp':
+                if (!dropdownOpen) return
+                e.preventDefault()
+                const idx = SORT_OPTIONS.indexOf(galleryState.sortOption as typeof SORT_OPTIONS[number])
+                const delta = e.key === 'ArrowDown' ? 1 : -1
+                galleryState.sortOption = SORT_OPTIONS[(idx + delta + SORT_OPTIONS.length) % SORT_OPTIONS.length]
+                break
         }
     }
 
@@ -204,31 +176,24 @@
     }
 
     onMount(async () => {
-        const result = await CMD.getSettings()
-        if (result.success) settings = result.data
+        view.setGallery()
+        await loadInitialData()
     })
 
     $effect(() => {
-        getMediaFiles(pageNum, pageSize, sortOption)
+        getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption)
     })
 
     $effect(() => {
-        loadThumbnailDir()
-    })
-
-    $effect(() => {
-        getTotalFilesData()
+        checkThumbnailsExist()
     })
 
     $effect(() => {
         if (!galleryDiv) return
 
-        const resizeObserver = new ResizeObserver((entries) => {
-            const entry = entries[0]
-            if (entry) {
-                const {width, height} = entry.contentRect
-                debouncedResize(width, height)
-            }
+        const resizeObserver = new ResizeObserver(entries => {
+            const rect = entries[0]?.contentRect
+            if (rect) debouncedResize(rect.width, rect.height)
         })
 
         resizeObserver.observe(galleryDiv)
@@ -238,55 +203,36 @@
 
         return () => {
             resizeObserver.disconnect()
-            if (resizeTimeout) {
-                clearTimeout(resizeTimeout)
-                resizeTimeout = null
-            }
+            debouncedResize.cancel()
         }
     })
 
-    // Close dropdown when clicking outside
     $effect(() => {
         if (!dropdownOpen) return
 
         const handleClickOutside = (e: MouseEvent) => {
             const target = e.target as Node
-            if (dropdownRef && !dropdownRef.contains(target)) {
-                // Also check if click is on the portal menu
-                const portalMenu = document.querySelector('.dropdown-menu-portal')
-                if (portalMenu && portalMenu.contains(target)) return
-                dropdownOpen = false
-            }
-        }
-
-        const handleScroll = () => {
-            updateMenuPosition()
-        }
-
-        const timeoutId = setTimeout(() => {
-            document.addEventListener('click', handleClickOutside)
-            window.addEventListener('scroll', handleScroll, true)
-        }, 0)
-
-        return () => {
-            clearTimeout(timeoutId)
-            document.removeEventListener('click', handleClickOutside)
-            window.removeEventListener('scroll', handleScroll, true)
-        }
-    })
-
-    // Close dropdown when window resizes
-    $effect(() => {
-        if (!dropdownOpen) return
-
-        const handleResize = () => {
+            if (dropdownRef?.contains(target)) return
+            if (document.querySelector('.dropdown-menu-portal')?.contains(target)) return
             dropdownOpen = false
         }
 
-        window.addEventListener('resize', handleResize)
+        const handleScroll = () => updateMenuPosition()
+        const handleWindowResize = () => {
+            dropdownOpen = false
+        }
+
+        const frameId = requestAnimationFrame(() => {
+            document.addEventListener('click', handleClickOutside)
+            window.addEventListener('scroll', handleScroll, true)
+            window.addEventListener('resize', handleWindowResize)
+        })
 
         return () => {
-            window.removeEventListener('resize', handleResize)
+            cancelAnimationFrame(frameId)
+            document.removeEventListener('click', handleClickOutside)
+            window.removeEventListener('scroll', handleScroll, true)
+            window.removeEventListener('resize', handleWindowResize)
         }
     })
 
@@ -296,26 +242,14 @@
 
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 e.preventDefault()
-
-                if (debounceTimeout) clearTimeout(debounceTimeout)
-
-                const action = e.key === 'ArrowLeft' ? prevPage : nextPage
-
-                debounceTimeout = setTimeout(() => {
-                    action()
-                    debounceTimeout = null
-                }, 100)
+                debouncedPageNav(e.key === 'ArrowLeft' ? prevPage : nextPage)
             }
         }
 
         window.addEventListener('keydown', handleKeydown)
-
         return () => {
             window.removeEventListener('keydown', handleKeydown)
-            if (debounceTimeout) {
-                clearTimeout(debounceTimeout)
-                debounceTimeout = null
-            }
+            debouncedPageNav.cancel()
         }
     })
 
@@ -327,15 +261,16 @@
         const setup = async () => {
             unlistenSync = await listen('sync-completed', async (event) => {
                 if (!mounted || !event.payload) return
-                await getMediaFiles(pageNum, pageSize, sortOption)
-                await syncThumbnails()
+                await Promise.all([
+                    getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption),
+                    syncThumbnails(),
+                    getTotalFilesData()
+                ])
             })
 
-            unlistenThumbnail = await listen('thumbnail-generation', (event) => {
-                if (!mounted) return
-                if (event.payload === 'finish') {
-                    thumbnailGenerationFlip = !thumbnailGenerationFlip
-                }
+            unlistenThumbnail = await listen('thumbnail-generation', async (event) => {
+                if (!mounted || event.payload !== 'finish') return
+                await checkThumbnailsExist()
             })
         }
 
@@ -350,7 +285,7 @@
 </script>
 
 {#snippet pageButton(page: number)}
-    <button class="page-btn" class:active={page === pageNum} onclick={() => setPage(page)}>
+    <button class="page-btn" class:active={page === galleryState.pageNum} onclick={() => setPage(page)}>
         {page}
     </button>
 {/snippet}
@@ -369,7 +304,7 @@
                         onclick={toggleDropdown} onkeydown={handleDropdownKeydown}>
                     <span class="dropdown-content">
                         <span class="dropdown-label">Sort by</span>
-                        <span class="dropdown-value">{sortOption}</span>
+                        <span class="dropdown-value">{galleryState.sortOption}</span>
                     </span>
                     <span class="dropdown-arrow" class:rotated={dropdownOpen}>
                         <svg viewBox="0 0 24 24">
@@ -380,36 +315,37 @@
             </div>
         </div>
 
-        <div id="gallery-container" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
-            {#each mediaFileDataArr as mediaFile (`${mediaFile.hash}-${thumbnailGenerationFlip}`)}
-                <MediaCard {mediaFile} {thumbnail_dir}/>
+        <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
+             style:grid-template-rows="repeat({galleryState.rows}, 1fr)">
+            {#each mediaFileDataArr as mediaFile (mediaFile.hash)}
+                <MediaCard {mediaFile} {thumbnailDir} thumbnailExists={thumbnailsExist[mediaFile.hash] ?? false}/>
             {/each}
         </div>
 
         <div id="gallery-page-controls">
-            <button class="nav-btn" onclick={prevPage} disabled={pageNum <= 1}>◄</button>
+            <button class="nav-btn" onclick={prevPage} disabled={galleryState.pageNum <= 1}>◄</button>
 
             {#if totalPages <= 7}
-                {#each getVisiblePages() as page (page)}
+                {#each visiblePages as page (page)}
                     {@render pageButton(page)}
                 {/each}
             {:else}
-                {#if showFirstPage()}
+                {#if showFirstPage}
                     {@render pageButton(1)}
                     {@render ellipsis()}
                 {/if}
 
-                {#each getVisiblePages() as page (page)}
+                {#each visiblePages as page (page)}
                     {@render pageButton(page)}
                 {/each}
 
-                {#if showLastPage()}
+                {#if showLastPage}
                     {@render ellipsis()}
                     {@render pageButton(totalPages)}
                 {/if}
             {/if}
 
-            <button class="nav-btn" onclick={nextPage} disabled={pageNum >= totalPages}>►</button>
+            <button class="nav-btn" onclick={nextPage} disabled={galleryState.pageNum >= totalPages}>►</button>
 
             <label for="goto" class="goto-label">Go to</label>
             <input name="goto" class="goto-input" type="number" min="1" max={totalPages} bind:value={goToPageInput}
@@ -421,12 +357,14 @@
 {#if dropdownOpen}
     <div class="dropdown-menu-portal" style:top="{menuPosition.top}px" style:left="{menuPosition.left}px"
          style:width="{menuPosition.width}px" role="listbox">
-        {#each sortOptions as option (option)}
-            <div class="dropdown-option" class:selected={option === sortOption} onclick={() => selectOption(option)}
-                 onkeydown={(e) => handleOptionKeydown(e, option)} role="option" aria-selected={option === sortOption}
+        {#each SORT_OPTIONS as option (option)}
+            <div class="dropdown-option" class:selected={option === galleryState.sortOption}
+                 onclick={() => selectOption(option)}
+                 onkeydown={(e) => handleOptionKeydown(e, option)} role="option"
+                 aria-selected={option === galleryState.sortOption}
                  tabindex="0">
                 <span class="option-label">{option}</span>
-                {#if option === sortOption}
+                {#if option === galleryState.sortOption}
                     <svg class="check-icon" viewBox="0 0 24 24">
                         <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                     </svg>
@@ -554,7 +492,6 @@
 
     &-container {
       display: grid;
-      grid-auto-rows: auto;
       gap: 1vw;
       padding: 0 1vw 1vw;
       width: 100%;
@@ -591,7 +528,7 @@
         align-items: center;
         justify-content: center;
 
-        &:hover {
+        &:hover:not(:disabled) {
           border-color: var(--color-primary);
         }
 

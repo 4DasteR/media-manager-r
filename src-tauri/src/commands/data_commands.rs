@@ -3,10 +3,13 @@ use crate::application_error::ApplicationError;
 use crate::data_sync;
 use crate::data_sync::FileMetadataWithTags;
 use crate::tags_operations;
+use std::fs;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Emitter;
 
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
+const MAX_IPC_FILE_SIZE: u64 = 10 * 1024 * 1024;
 
 #[tauri::command]
 pub fn get_page(
@@ -27,6 +30,23 @@ pub fn get_file(
 ) -> Result<FileMetadataWithTags, ApplicationError> {
     let file = state.get_file(file_id)?;
     Ok(file)
+}
+
+#[tauri::command]
+pub async fn read_image_file(path: String) -> Result<Vec<u8>, ApplicationError> {
+    let target = Path::new(&path);
+
+    if !target.exists() {
+        return Err("File not found".into());
+    }
+
+    let metadata = fs::metadata(target)?;
+
+    if metadata.len() > MAX_IPC_FILE_SIZE {
+        return Err(format!("Image too large ({} MB)", metadata.len() / 1024 / 1024).into());
+    }
+
+    Ok(fs::read(target)?)
 }
 
 #[tauri::command]

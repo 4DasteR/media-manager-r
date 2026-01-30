@@ -1,43 +1,66 @@
 <script lang="ts">
-    import '../../global.scss';
-    import {convertFileSrc} from "@tauri-apps/api/core";
-    import type {MediaFile} from '../../structures/types';
-    import * as CMD from '../../structures/commands'
+    import '../../global.scss'
+    import * as CMD from "../../utilities/commands"
+    import type {MediaFile} from '../../constants/types'
     import {
-        formatDuration,
+        formatDuration, formatPath,
         formatResolution,
         trimText,
         upperFirstLetter,
         upperFirstLetterInWords
-    } from "../../structures/util";
+    } from "../../utilities/util"
 
-    let {mediaFile, thumbnail_dir}: { mediaFile: MediaFile, thumbnail_dir: string } = $props()
+    const {mediaFile, thumbnailDir, thumbnailExists}: {
+        mediaFile: MediaFile,
+        thumbnailDir: string,
+        thumbnailExists: boolean
+    } = $props()
 
-    let thumbnailExists: boolean = $state(false)
+    let srcUrl: string | undefined = $state()
+    let fallBack: string | undefined = $state()
 
-    const checkThumbnail = async () => {
-        const result = await CMD.thumbnailExists(mediaFile.hash)
-        if (result.success) thumbnailExists = result.data
-    }
+    const namePath = $derived.by(() => formatPath(mediaFile.path))
 
-    $effect(() => {
-        checkThumbnail()
-    })
-
-    $effect(() => {
-        $inspect(mediaFile)
-    })
-
-    const imagePath = $derived.by(() => {
+    const targetFilePath = $derived.by(() => {
         if (thumbnailExists) {
-            return `${thumbnail_dir}/${mediaFile.hash}.webp`
+            return `${thumbnailDir}/${mediaFile.hash}.webp`
         }
-
-        if (mediaFile.media_type === 'image') {
-            return mediaFile.path
-        }
-
         return null
+    })
+
+    $effect(() => {
+        let activeUrl: string | undefined;
+        let isCancelled = false;
+
+        const loadThumbnail = async () => {
+            if (!targetFilePath) {
+                srcUrl = undefined
+                const result = await CMD.readImageFile(mediaFile.path)
+                if (result.success) {
+                    const blob = new Blob([result.data as BlobPart])
+                    activeUrl = URL.createObjectURL(blob)
+                    fallBack = activeUrl
+                }
+                return
+            }
+            if (isCancelled) return
+
+            const result = await CMD.readThumbnail(targetFilePath)
+            if (result.success) {
+                const blob = new Blob([result.data as BlobPart])
+                activeUrl = URL.createObjectURL(blob)
+                srcUrl = activeUrl;
+            } else srcUrl = undefined
+        }
+
+        loadThumbnail()
+
+        return () => {
+            isCancelled = true
+            if (activeUrl) {
+                URL.revokeObjectURL(activeUrl)
+            }
+        }
     })
 
     const resolution = $derived.by(() => {
@@ -58,11 +81,16 @@
 </script>
 
 <div class="media-card">
-    <div class="thumbnail">
-        <img src={imagePath ? convertFileSrc(imagePath): `${mediaFile.media_type}.svg`} alt={mediaFile.path}>
-    </div>
+    <a class="thumbnail" href="/media/{mediaFile.file_id}">
+        <img src={srcUrl ? srcUrl : fallBack ? fallBack :`/${mediaFile.media_type}.svg`} alt={mediaFile.path}
+             loading="lazy"
+             decoding="async">
+    </a>
     <div class="name">
-        <span class="text-link">{trimText(mediaFile.path)}</span>
+        <a class="text-link" href="/media/{mediaFile.file_id}">{trimText(namePath.name)}</a>
+    </div>
+    <div class="path">
+        <a class="text-link" href="/media/{mediaFile.file_id}">{trimText(namePath.directory)}</a>
     </div>
     <div class="tags">
         <button class="tag {mediaFile.media_type}">
@@ -84,6 +112,7 @@
 </div>
 
 <style lang="scss">
+  /* Your existing styles remain exactly the same */
   @mixin size($width, $height: $width) {
     width: $width;
     height: $height;
@@ -115,6 +144,13 @@
       position: relative;
       padding-bottom: 100%;
       overflow: hidden;
+      border: none;
+      /* Light background to indicate card area while image loads */
+      background: #f4f4f4;
+
+      &:focus {
+        outline: none;
+      }
 
       & > img {
         position: absolute;
@@ -123,13 +159,14 @@
         @include size(100%);
         object-fit: cover;
         object-position: top;
+        transition: opacity 0.2s ease-in-out;
       }
     }
 
     & > .name {
       width: 100%;
       height: fit-content;
-      padding: 3cqw 4cqw;
+      padding: 3cqw 4cqw 0 4cqw;
       box-sizing: border-box;
 
       .text-link {
@@ -140,6 +177,24 @@
         color: #000;
         text-decoration: none;
         font-size: clamp(10px, 7cqw, 16px);
+        line-height: 1.3;
+      }
+    }
+
+    & > .path {
+      width: 100%;
+      height: fit-content;
+      padding: 0 4cqw 3cqw;
+      box-sizing: border-box;
+
+      .text-link {
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+        display: block;
+        width: 100%;
+        color: #555;
+        text-decoration: none;
+        font-size: clamp(8px, 5cqw, 12px);
         line-height: 1.3;
       }
     }
