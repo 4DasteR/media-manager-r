@@ -1,4 +1,4 @@
-export type WindowMode = "gallery" | "tags"
+export type ViewMode = "gallery" | "tags" | "settings" | null
 
 export interface MediaFileRaw {
     file_id: number
@@ -65,18 +65,26 @@ export interface Settings {
 export type Error = "DataSync" | "State" | "Thumbnail" | "Config" | "Tag" | "IO" | "Poison" | "Tauri" | "Other"
 
 export interface ApplicationError {
-    error_type: Error;
-    message: string;
-    source?: string;
+    error_type: Error
+    message: string
+    source?: string
 }
 
 export type Result<T, E = ApplicationError> =
     | { success: true; data: T }
-    | { success: false; error: E };
+    | { success: false; error: E }
 
 export interface Resolution {
-    width: number;
-    height: number;
-    name: string;
-    aliases?: string[];
+    width: number
+    height: number
+    name: string
+    aliases?: string[]
+}
+
+export interface GalleryState{
+    pageNum: number
+    pageSize: number
+    columns: number
+    rows: number
+    sortOption: SortOption
 }

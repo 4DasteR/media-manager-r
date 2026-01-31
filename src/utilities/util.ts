@@ -1,4 +1,4 @@
-import {STANDARD_RESOLUTIONS} from "./constants";
+import {STANDARD_RESOLUTIONS} from "../constants/general";
 
 export const trimText = (text: string, threshold: number = 50): string => {
     return (text.length < threshold) ? text : text.substring(0, threshold) + '...'
@@ -48,3 +48,32 @@ export const formatResolution = (width: number, height: number): string => {
 
     return `${width}×${height}`;
 };
+
+export const formatPath = (path: string): { name: string; directory: string } => {
+    const normalized = path.replace(/\\/g, '/')
+    const lastSlashIndex = normalized.lastIndexOf('/')
+
+    const directory = lastSlashIndex >= 0 ? path.slice(0, lastSlashIndex) : ''
+    const fullName = lastSlashIndex >= 0 ? path.slice(lastSlashIndex + 1) : path
+
+    const lastDotIndex = fullName.lastIndexOf('.')
+    const name = lastDotIndex > 0 ? fullName.slice(0, lastDotIndex) : fullName
+
+    return {name, directory}
+}
+
+export const createDebounce = <T extends (...args: any[]) => void>(fn: T, delay: number) => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+
+    const debounced = (...args: Parameters<T>) => {
+        if (timeoutId) clearTimeout(timeoutId)
+        timeoutId = setTimeout(() => fn(...args), delay)
+    }
+
+    debounced.cancel = () => {
+        if (timeoutId) clearTimeout(timeoutId)
+        timeoutId = null
+    }
+
+    return debounced
+}
