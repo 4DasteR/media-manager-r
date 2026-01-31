@@ -10,50 +10,33 @@
         upperFirstLetterInWords
     } from "../../utilities/util"
 
-    const {mediaFile, thumbnailDir, thumbnailExists}: {
+    const {mediaFile, srcUrl, thumbnailsLoaded}: {
         mediaFile: MediaFile,
-        thumbnailDir: string,
-        thumbnailExists: boolean
+        srcUrl: string,
+        thumbnailsLoaded: boolean
     } = $props()
 
-    let srcUrl: string | undefined = $state()
     let fallBack: string | undefined = $state()
 
     const namePath = $derived.by(() => formatPath(mediaFile.path))
-
-    const targetFilePath = $derived.by(() => {
-        if (thumbnailExists) {
-            return `${thumbnailDir}/${mediaFile.hash}.webp`
-        }
-        return null
-    })
 
     $effect(() => {
         let activeUrl: string | undefined;
         let isCancelled = false;
 
-        const loadThumbnail = async () => {
-            if (!targetFilePath) {
-                srcUrl = undefined
-                const result = await CMD.readImageFile(mediaFile.path)
-                if (result.success) {
-                    const blob = new Blob([result.data as BlobPart])
-                    activeUrl = URL.createObjectURL(blob)
-                    fallBack = activeUrl
-                }
-                return
-            }
-            if (isCancelled) return
+        const loadOriginal = async () => {
+            if (srcUrl) return;
+            if (!thumbnailsLoaded) return;
 
-            const result = await CMD.readThumbnail(targetFilePath)
-            if (result.success) {
+            const result = await CMD.readImageFile(mediaFile.path)
+            if (result.success && !isCancelled) {
                 const blob = new Blob([result.data as BlobPart])
                 activeUrl = URL.createObjectURL(blob)
-                srcUrl = activeUrl;
-            } else srcUrl = undefined
+                fallBack = activeUrl
+            }
         }
 
-        loadThumbnail()
+        loadOriginal()
 
         return () => {
             isCancelled = true
@@ -82,8 +65,7 @@
 
 <div class="media-card">
     <a class="thumbnail" href="/media/{mediaFile.file_id}">
-        <img src={srcUrl ? srcUrl : fallBack ? fallBack :`/${mediaFile.media_type}.svg`} alt={mediaFile.path}
-             loading="lazy"
+        <img src={srcUrl ? srcUrl : (fallBack ? fallBack :`/${mediaFile.media_type}.svg`)} alt={mediaFile.path}
              decoding="async">
     </a>
     <div class="name">
@@ -112,7 +94,6 @@
 </div>
 
 <style lang="scss">
-  /* Your existing styles remain exactly the same */
   @mixin size($width, $height: $width) {
     width: $width;
     height: $height;
@@ -145,8 +126,7 @@
       padding-bottom: 100%;
       overflow: hidden;
       border: none;
-      /* Light background to indicate card area while image loads */
-      background: #f4f4f4;
+      background: #ddd;
 
       &:focus {
         outline: none;

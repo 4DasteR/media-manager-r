@@ -3,7 +3,6 @@
     import type {MediaFile, Settings, SortOption} from "../../constants/types"
     import MediaCard from "./MediaCard.svelte"
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
-    import {appDataDir} from '@tauri-apps/api/path'
     import {onMount} from 'svelte'
     import * as CMD from "../../utilities/commands"
     import {galleryState, view} from "../../stores/general.svelte";
@@ -14,14 +13,13 @@
     let mediaFileDataArr: MediaFile[] = $state([])
     let settings: Settings | undefined = $state()
     let totalFiles: number = $state(0)
-    let defaultThumbnailDir: string = $state('')
-    const thumbnailDir: string = $derived(settings?.thumbnails_dir ?? defaultThumbnailDir)
+    let thumbnailsLoaded: boolean = $state(false);
 
     //UI
     let goToPageInput: number = $state(1)
     let dropdownOpen = $state(false)
     let menuPosition = $state({top: 0, left: 0, width: 0})
-    let thumbnailsExist: Record<string, boolean> = $state({})
+    let thumbnailUrls: Record<string, string> = $state({})
 
     //HTML References
     let galleryDiv: HTMLDivElement | undefined = $state()
@@ -81,37 +79,43 @@
         if (!result.success) console.error(result.error)
     }
 
-    const checkThumbnailsExist = async () => {
+    const loadThumbnails = async () => {
         if (mediaFileDataArr.length === 0) return
-        /*const hashes = mediaFileDataArr.map(f => f.hash)
-        const currentHashes = Object.keys(thumbnailsExist)
-        const absent = hashes.map(h => currentHashes.includes(h)).includes(false)
-        if (absent) {
-            const result = await CMD.thumbnailsExist(mediaFileDataArr.map(f => f.hash))
-            if (result.success) cacheThumbnailsExist(result.data)
-        }*/
-        const result = await CMD.thumbnailsExist(mediaFileDataArr.map(f => f.hash))
-        if (result.success) thumbnailsExist = result.data//cacheThumbnailsExist(result.data)
+        const result = await CMD.readThumbnails(mediaFileDataArr.map(f => f.hash))
+        if (result.success) {
+            const newUrls: Record<string, string> = {}
+
+            for (const [hash, bytes] of Object.entries(result.data)) {
+                if (thumbnailUrls[hash]) {
+                    newUrls[hash] = thumbnailUrls[hash]
+                    continue
+                }
+
+                const blob = new Blob([bytes as BlobPart], {type: 'image/webp'})
+                newUrls[hash] = URL.createObjectURL(blob)
+            }
+
+            for (const [hash, url] of Object.entries(thumbnailUrls)) {
+                if (!newUrls[hash]) URL.revokeObjectURL(url)
+            }
+
+            thumbnailUrls = newUrls
+            thumbnailsLoaded = true
+        }
     }
 
     const loadInitialData = async () => {
-        const [settingsResult, defaultThumbnailDirectory] = await Promise.all([
+        const [settingsResult] = await Promise.all([
             CMD.getSettings(),
-            appDataDir(),
             getTotalFilesData(),
-            checkThumbnailsExist()
+            loadThumbnails()
         ])
 
         if (settingsResult.success) settings = settingsResult.data
-        defaultThumbnailDir = defaultThumbnailDirectory
-    }
-
-    const cacheThumbnailsExist = (exists: Record<string, boolean>) => {
-        if (Object.keys(thumbnailsExist).length >= galleryState.pageSize * 5) thumbnailsExist = exists
-        else thumbnailsExist = {...thumbnailsExist, ...exists}
     }
 
     const setPage = (page: number) => {
+        thumbnailsLoaded = false
         galleryState.pageNum = page
         goToPageInput = page
     }
@@ -185,7 +189,16 @@
     })
 
     $effect(() => {
-        checkThumbnailsExist()
+        if (mediaFileDataArr.length > 0) {
+            loadThumbnails()
+        }
+    })
+
+    // ADD: Cleanup all URLs when the Gallery component is destroyed
+    $effect(() => {
+        return () => {
+            Object.values(thumbnailUrls).forEach(url => URL.revokeObjectURL(url))
+        }
     })
 
     $effect(() => {
@@ -270,7 +283,7 @@
 
             unlistenThumbnail = await listen('thumbnail-generation', async (event) => {
                 if (!mounted || event.payload !== 'finish') return
-                await checkThumbnailsExist()
+                await loadThumbnails()
             })
         }
 
@@ -318,7 +331,7 @@
         <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
              style:grid-template-rows="repeat({galleryState.rows}, 1fr)">
             {#each mediaFileDataArr as mediaFile (mediaFile.hash)}
-                <MediaCard {mediaFile} {thumbnailDir} thumbnailExists={thumbnailsExist[mediaFile.hash] ?? false}/>
+                <MediaCard {mediaFile} srcUrl={thumbnailUrls[mediaFile.hash]} {thumbnailsLoaded}/>
             {/each}
         </div>
 
