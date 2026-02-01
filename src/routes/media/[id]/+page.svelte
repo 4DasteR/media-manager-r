@@ -15,6 +15,7 @@
     let posterURL: string | undefined = $state()
     let existingTags: string[] = $state([])
     const isLandscape = $derived(mediaFile && mediaFile.media_type !== 'audio' ? mediaFile.width > mediaFile.height : false)
+    const srcPath: string | undefined = $derived(mediaFile ? convertFileSrc(mediaFile.path) : undefined)
 
     let newTagInput = $state('')
     let newTagElement: HTMLInputElement | undefined = $state()
@@ -187,18 +188,17 @@
                     <div class="path-header">{mediaFile.path}</div>
                     <div class="media-wrapper">
                         {#if mediaFile.media_type === 'image'}
-                            <img class="content" src={convertFileSrc(mediaFile.path)} alt={mediaFile.path}>
+                            <img class="content" src={srcPath} alt={mediaFile.path}>
                         {:else if mediaFile.media_type === 'video'}
                             <video class="content" class:landscape={isLandscape} class:portrait={!isLandscape} controls
                                    controlslist="nodownload" preload="metadata" muted disablepictureinpicture>
-                                <source src={convertFileSrc(mediaFile.path)}>
+                                <source src={srcPath}>
                                 <track kind="captions" src="">
                             </video>
                         {:else}
                             <div class="content audio">
                                 <img src={posterURL} alt="">
-                                <audio src={convertFileSrc(mediaFile.path)} controls
-                                       controlslist="nodownload" preload="metadata"></audio>
+                                <audio src={srcPath} controls controlslist="nodownload" preload="metadata"></audio>
                             </div>
 
                         {/if}
