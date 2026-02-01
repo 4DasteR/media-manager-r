@@ -212,8 +212,8 @@ export const thumbnailsExist = (hashes: string[]): Promise<Result<Record<string,
 export const syncThumbnails = (): Promise<Result<null>> =>
     invokeWithResult("sync_thumbnails")
 
-export const readThumbnail = async (path: string): Promise<Result<Uint8Array>> => {
-    const result = await invokeWithResult<number[]>("read_thumbnail", {path})
+export const readThumbnail = async (hash: string): Promise<Result<Uint8Array>> => {
+    const result = await invokeWithResult<number[]>("read_thumbnail", {hash})
 
     if (result.success) {
         return {

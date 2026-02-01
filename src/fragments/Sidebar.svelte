@@ -1,24 +1,22 @@
 <script lang="ts">
     import '../global.scss'
-    import type {WindowMode} from "../structures/types";
-    import {isHidden} from "../stores/hideMenu.svelte";
+    import {galleryState, isHidden, view} from "../stores/general.svelte.js";
 
-
-    let windowMode: WindowMode = $state("gallery")
+    const resetPage = () => galleryState.pageNum = 1
 </script>
 
 <div id="sidebar-wrapper" class:hidden={isHidden()}>
     <div id="sidebar">
         <nav>
-            <button class="sidebar-btn" id="gallery-btn" class:selected={windowMode === 'gallery'}>
-                <img src="all.svg" alt="all"/>
-            </button>
-            <button class="sidebar-btn" id="tags-btn">
-                <img src="tags.svg" alt="tag"/>
-            </button>
-            <button class="sidebar-btn" id="settings-btn">
-                <img src="settings.svg" alt="set"/>
-            </button>
+            <a href="/" class="sidebar-btn" id="gallery-btn" class:selected={view.isGallery()} onclick={resetPage}>
+                <img src="/all.svg" alt="all"/>
+            </a>
+            <a class="sidebar-btn" id="tags-btn" class:selected={view.isTags()}>
+                <img src="/tags.svg" alt="tag"/>
+            </a>
+            <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings()}>
+                <img src="/settings.svg" alt="set"/>
+            </a>
         </nav>
     </div>
 </div>
@@ -84,7 +82,7 @@
             filter: invert(17%) sepia(86%) saturate(2596%) hue-rotate(345deg) brightness(93%) contrast(90%) !important;
 
             &:hover {
-              background-color: #e74c3c22;
+              background-color: var(--color-sidebar-btn-selected-background-hover);
             }
           }
 
@@ -103,7 +101,7 @@
 
           &:hover {
             filter: invert(14%) sepia(91%) saturate(2000%) hue-rotate(15deg) brightness(95%) contrast(100%);
-            background-color: #e67e2222;
+            background-color: var(--color-sidebar-btn-background-hover);
           }
         }
 
@@ -117,6 +115,10 @@
           top: auto;
           position: absolute;
           bottom: 0;
+
+          img {
+            filter: blur(.45px) !important;
+          }
 
           &:hover {
             img {

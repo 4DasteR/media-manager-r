@@ -15,7 +15,7 @@ static THUMBNAIL_GEN_PENDING: AtomicBool = AtomicBool::new(false);
 pub async fn read_thumbnail(
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
-    path: String,
+    hash: String,
 ) -> Result<Vec<u8>, ApplicationError> {
     let thumbnails_dir = get_dir_or_app_data(
         &state.settings.lock()?.thumbnails_dir,
@@ -23,10 +23,11 @@ pub async fn read_thumbnail(
         THUMBNAIL_PREFIX,
     )?;
 
-    let authorized_root = fs::canonicalize(&thumbnails_dir)?;
-    let target_path = fs::canonicalize(&path)?;
+    let target_path = Path::new(&thumbnails_dir).join(format!("{}.webp", hash));
 
-    if !target_path.starts_with(&authorized_root) {
+    let authorized_root = fs::canonicalize(&thumbnails_dir)?;
+    let canonical_target = fs::canonicalize(&target_path)?;
+    if !canonical_target.starts_with(&authorized_root) {
         return Err("Access Denied: Attempted to read file outside of thumbnail directory".into());
     }
 

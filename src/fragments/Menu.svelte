@@ -1,17 +1,16 @@
 <script lang="ts">
     import '../global.scss'
-    import {flipHideSidebarSwitch} from "../stores/hideMenu.svelte";
+    import {flipHideSidebarSwitch} from "../stores/general.svelte.js";
 </script>
 
 <div>
     <div id="logo">
         <button onclick={flipHideSidebarSwitch}>
-            <img src="menu.svg" alt="-">
+            <img src="/menu.svg" alt="-">
         </button>
     </div>
     <div class="elem">
-        <span>MMR</span>
-<!--        <div id="search"><input name="filter" type="search" placeholder="$tag:red_hair"></div>-->
+        <img src="/favicon.svg" alt="MMR">
     </div>
 </div>
 
@@ -59,48 +58,20 @@
       width: calc(100% - 3.4vw);
       max-width: calc(100% - 4rem);
       height: 100%;
-      background: linear-gradient(to right, var(--color-primary), var(--color-primaryGradient));
+      background: linear-gradient(to right, var(--color-primary), var(--color-primary-gradient));
       display: flex;
       flex-direction: row;
       position: relative;
       align-items: center;
 
-      span{
-        margin-left: 1rem;
+      img {
+        width: 2.4vw;
+        height: 2.4vw;
+        margin-left: .25rem;
         font-size: clamp(1rem, .9vw, 2.2rem);
         font-weight: bold;
         color: var(--color-sidebar)
       }
-
-
-      /*#search {
-        height: 100%;
-        width: 17vw;
-        position: absolute;
-        right: 0;
-        display: flex;
-        justify-content: center;
-        align-content: center;
-
-        input[type="search"] {
-          margin-top: .75vw;
-          width: 75%;
-          height: 50%;
-          padding: 0 .25vw;
-          box-sizing: border-box;
-          font-size: .85vw;
-          border-radius: .25vw;
-          background: #222;
-          color: #ddd;
-          outline: none;
-          border: none;
-
-          &:hover {
-            cursor: pointer;
-          }
-        }
-      }*/
     }
-
   }
 </style>

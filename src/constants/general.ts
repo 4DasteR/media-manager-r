@@ -99,3 +99,10 @@ export const STANDARD_RESOLUTIONS: Resolution[] = [
     { width: 240, height: 160, name: 'HQVGA' },
     { width: 160, height: 120, name: 'QQVGA' },
 ];
+
+export const UNIT = {
+    GB: 1073741824,
+    MB: 1048576,
+    kB: 1024,
+    B: 0
+} as const

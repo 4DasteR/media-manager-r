@@ -1,4 +1,4 @@
-import {STANDARD_RESOLUTIONS} from "../constants/general";
+import {STANDARD_RESOLUTIONS, UNIT} from "../constants/general";
 
 export const trimText = (text: string, threshold: number = 50): string => {
     return (text.length < threshold) ? text : text.substring(0, threshold) + '...'
@@ -60,6 +60,18 @@ export const formatPath = (path: string): { name: string; directory: string } =>
     const name = lastDotIndex > 0 ? fullName.slice(0, lastDotIndex) : fullName
 
     return {name, directory}
+}
+
+export const formatSize = (bytes: number) => {
+    if (bytes >= UNIT.GB) return (bytes / UNIT.GB).toFixed(2) + ' GB'
+    if (bytes >= UNIT.MB) return (bytes / UNIT.MB).toFixed(2) + ' MB'
+    if (bytes >= UNIT.kB) return (bytes / UNIT.kB).toFixed(2) + ' kB'
+    return bytes + ' B'
+}
+
+export const makeBlobURL = (bytes: Uint8Array): string => {
+    const blob = new Blob([bytes as BlobPart], {type: 'image/webp'})
+    return URL.createObjectURL(blob)
 }
 
 export const createDebounce = <T extends (...args: any[]) => void>(fn: T, delay: number) => {

@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection};
 
 #[derive(thiserror::Error, Debug)]
-pub enum TagError{
+pub enum TagError {
     #[error(transparent)]
     Query(#[from] rusqlite::Error),
 
@@ -28,7 +28,7 @@ pub fn insert_tags_into_db(conn: &mut Connection, tags: &[String]) -> Result<(),
     insert_tags_into_db(conn, &vec![tag])
 }*/
 
-pub fn delete_tag_from_db(conn: &mut Connection, tag: String) -> Result<(), TagError>{
+pub fn delete_tag_from_db(conn: &mut Connection, tag: String) -> Result<(), TagError> {
     let mut stmt = conn.prepare("DELETE FROM tags WHERE name = ?")?;
     stmt.execute(params![tag])?;
     Ok(())

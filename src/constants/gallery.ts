@@ -13,3 +13,5 @@ export const LAYOUT = {
     MAX_PAGE_SIZE: 24,
     DEBOUNCE_MS: 150,
 } as const
+
+export const CACHE_LIMIT = 200

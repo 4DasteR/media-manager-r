@@ -4,20 +4,18 @@
     import Sidebar from "../fragments/Sidebar.svelte";
     import Menu from "../fragments/Menu.svelte"
     import {listen} from "@tauri-apps/api/event"
-    import {startSync, syncThumbnails} from "../structures/commands";
-
-    let fileSynced = $state(false)
+    import {startSync, syncThumbnails} from "../utilities/commands";
+    import {syncState} from "../stores/general.svelte";
 
     $effect(() => {
         const setupSync = async () => {
             const unlisten = await listen('sync-completed', (event) => {
-                syncThumbnails().then(() => {
-                    fileSynced = event.payload as boolean
-                })
+                syncState.isSynced = event.payload as boolean
+                syncThumbnails()
             })
 
             const sync = await startSync()
-            if (!sync.success) fileSynced = false
+            if (!sync.success) syncState.isSynced = false
 
             return () => {
                 unlisten()
@@ -35,7 +33,7 @@
 
 </script>
 
-{#if fileSynced}
+{#if syncState.isSynced}
     <div id="container">
         <div id="menu">
             <Menu/>

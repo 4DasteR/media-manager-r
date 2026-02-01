@@ -1,12 +1,13 @@
 use crate::data_sync::MediaType;
-use crate::util::get_cpus;
 use fast_image_resize::images::Image;
 use fast_image_resize::pixels::PixelType;
 use fast_image_resize::{
     CpuExtensions, FilterType, ImageBufferError, ResizeAlg, ResizeError, ResizeOptions, Resizer,
 };
 use ffmpeg_sidecar::paths::ffmpeg_path;
-use image::{ColorType, DynamicImage, ImageError, ImageReader};
+use image::codecs::jpeg::JpegDecoder;
+use image::metadata::Orientation;
+use image::{ColorType, DynamicImage, ImageDecoder, ImageError, ImageReader, ImageResult};
 use lofty::error::LoftyError;
 use lofty::file::TaggedFileExt;
 use lofty::probe::Probe;
@@ -20,7 +21,6 @@ use std::io;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 
 #[derive(thiserror::Error, Debug)]
 pub enum ThumbnailError {
@@ -93,21 +93,10 @@ static RESIZE_ALG: std::sync::LazyLock<ResizeOptions> = std::sync::LazyLock::new
     ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
 });
 
-static THUMBNAIL_POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
 const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
-
-pub fn get_thumbnail_pool() -> &'static rayon::ThreadPool {
-    THUMBNAIL_POOL.get_or_init(|| {
-        let num_cpus = get_cpus() - 1;
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(num_cpus.max(1))
-            .build()
-            .expect("Failed to create thumbnail thread pool")
-    })
-}
 
 pub fn sha256(input: &str) -> String {
     let mut hasher = Sha256::new();
@@ -180,13 +169,9 @@ fn process_and_save_thumbnail(
         (None, Some(img.into_rgba8()))
     };
 
-    let webp_data = RESIZE_CTX.with(|ctx_cell| -> Result<webp::WebPMemory, ThumbnailError> {
-        let mut ctx = ctx_cell.borrow_mut();
-        let ResizeContext {
-            resizer,
-            dst_buffer,
-        } = &mut *ctx;
-
+    let mut resize = |resizer: &mut Resizer,
+                      dst_buffer: &mut Vec<u8>|
+     -> Result<webp::WebPMemory, ThumbnailError> {
         let (src_slice, pixel_type, channels): (&mut [u8], PixelType, u32) = if is_rgb {
             (src_rgb.as_mut().unwrap().as_mut(), PixelType::U8x3, 3)
         } else {
@@ -206,6 +191,17 @@ fn process_and_save_thumbnail(
             webp::Encoder::from_rgba(dst_image.buffer(), new_width, new_height)
         }
         .encode(DEFAULT_QUALITY))
+    };
+
+    let webp_data = RESIZE_CTX.with(|ctx_cell| match ctx_cell.try_borrow_mut() {
+        Ok(mut guard) => {
+            let ctx = &mut *guard;
+            resize(&mut ctx.resizer, &mut ctx.dst_buffer)
+        }
+        Err(_) => {
+            let mut ctx = ResizeContext::new();
+            resize(&mut ctx.resizer, &mut ctx.dst_buffer)
+        }
     })?;
 
     let output_path = get_output_path(hash, output_dir);
@@ -215,14 +211,24 @@ fn process_and_save_thumbnail(
     Ok(())
 }
 
+fn read_image_orientation(path: &str) -> ImageResult<Orientation> {
+    File::open(path)
+        .ok()
+        .and_then(|f| JpegDecoder::new(BufReader::new(f)).ok())
+        .map(|mut dec| dec.orientation())
+        .unwrap_or(Ok(Orientation::NoTransforms))
+}
+
 pub fn generate_thumbnail_from_image(
     input_path: &str,
     hash: &str,
     thumbnail_dir: &str,
 ) -> Result<(), ThumbnailError> {
+    let orientation = read_image_orientation(input_path)?;
     let file = File::open(input_path)?;
     let reader = BufReader::with_capacity(64 * 1024, file);
-    let img = ImageReader::new(reader).with_guessed_format()?.decode()?;
+    let mut img = ImageReader::new(reader).with_guessed_format()?.decode()?;
+    img.apply_orientation(orientation);
 
     process_and_save_thumbnail(img, hash, thumbnail_dir)
 }

@@ -1,6 +1,7 @@
 use crate::config_loader::Settings;
 use crate::data_sync::{FileMetadata, FileMetadataWithTags, MediaType};
 use crate::file_watcher::FileWatcherManager;
+use ahash::AHashSet;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::params;
 use serde::Deserialize;
@@ -94,7 +95,7 @@ impl AppState {
         &self,
     ) -> Result<Vec<(String, String, MediaType)>, StateError> {
         let conn = self.pool.get()?;
-        let query = "SELECT path, hash, media_type FROM files ORDER BY modified_at DESC";
+        let query = "SELECT path, hash, media_type FROM files";
 
         let mut stmt = conn.prepare(query)?;
         let paths_iter =
@@ -103,6 +104,20 @@ impl AppState {
         let paths = paths_iter.collect::<rusqlite::Result<_>>()?;
 
         Ok(paths)
+    }
+
+    pub fn get_all_hashes(&self) -> Result<AHashSet<String>, StateError> {
+        let conn = self.pool.get()?;
+        let mut stmt = conn.prepare("SELECT hash FROM files")?;
+
+        let rows = stmt.query_map([], |row| row.get(0))?;
+        let mut hashes = AHashSet::new();
+
+        for hash in rows {
+            hashes.insert(hash?);
+        }
+
+        Ok(hashes)
     }
 
     pub fn get_page(

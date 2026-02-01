@@ -6,7 +6,7 @@
     import {onMount} from 'svelte'
     import * as CMD from "../../utilities/commands"
     import {galleryState, view} from "../../stores/general.svelte";
-    import {createDebounce} from "../../utilities/util";
+    import {createDebounce, makeBlobURL} from "../../utilities/util";
     import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery";
 
     //Logic
@@ -91,8 +91,7 @@
                     continue
                 }
 
-                const blob = new Blob([bytes as BlobPart], {type: 'image/webp'})
-                newUrls[hash] = URL.createObjectURL(blob)
+                newUrls[hash] = makeBlobURL(bytes)
             }
 
             for (const [hash, url] of Object.entries(thumbnailUrls)) {
@@ -105,12 +104,7 @@
     }
 
     const loadInitialData = async () => {
-        const [settingsResult] = await Promise.all([
-            CMD.getSettings(),
-            getTotalFilesData(),
-            loadThumbnails()
-        ])
-
+        const [settingsResult] = await Promise.all([CMD.getSettings(), getTotalFilesData()])
         if (settingsResult.success) settings = settingsResult.data
     }
 
@@ -194,7 +188,6 @@
         }
     })
 
-    // ADD: Cleanup all URLs when the Gallery component is destroyed
     $effect(() => {
         return () => {
             Object.values(thumbnailUrls).forEach(url => URL.revokeObjectURL(url))

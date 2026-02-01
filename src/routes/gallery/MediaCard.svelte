@@ -4,7 +4,7 @@
     import type {MediaFile} from '../../constants/types'
     import {
         formatDuration, formatPath,
-        formatResolution,
+        formatResolution, makeBlobURL,
         trimText,
         upperFirstLetter,
         upperFirstLetterInWords
@@ -30,8 +30,7 @@
 
             const result = await CMD.readImageFile(mediaFile.path)
             if (result.success && !isCancelled) {
-                const blob = new Blob([result.data as BlobPart])
-                activeUrl = URL.createObjectURL(blob)
+                activeUrl = makeBlobURL(result.data)
                 fallBack = activeUrl
             }
         }

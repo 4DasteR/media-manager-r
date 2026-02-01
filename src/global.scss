@@ -9,13 +9,15 @@
 :root {
   // Default fallback values (light theme)
   --color-primary: #e67e22;
-  --color-primaryGradient: #882305;
+  --color-primary-gradient: #882305;
   --color-secondary: #d35400;
   --color-background: #fef9e7;
-  --color-text: #34495e;
   --color-accent: #e74c3c;
-  --color-sidebar: #fff;
   --color-secondary-shadow: #d3540055;
+  --color-sidebar-btn-background-hover: #e67e2222;
+  --color-sidebar-btn-selected-background-hover: #e74c3c22;
+  --color-text: #34495e;
+  --color-sidebar: #fff;
 }
 
 body {
