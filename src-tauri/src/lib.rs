@@ -44,14 +44,13 @@ pub fn run() {
                 .directories
                 .clone();
 
-            let pool_clone = state.pool.clone();
             if !directories.is_empty() {
                 let mut file_watcher = state
                     .file_watcher
                     .lock()
                     .expect("Failed to lock file watcher");
 
-                if let Err(e) = file_watcher.start(directories, pool_clone, app_handle) {
+                if let Err(e) = file_watcher.start(directories, app_handle) {
                     eprintln!("Failed to start file watcher: {}", e);
                 }
             }

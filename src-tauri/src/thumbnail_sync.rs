@@ -8,7 +8,7 @@ use rayon::iter::IntoParallelIterator;
 use rayon::iter::ParallelIterator;
 use std::path::Path;
 use std::sync::OnceLock;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 static THUMBNAIL_POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
 
@@ -23,10 +23,10 @@ fn get_thumbnail_pool() -> &'static rayon::ThreadPool {
 }
 
 pub async fn sync(
-    state: &tauri::State<'_, AppState>,
     app_handle: &tauri::AppHandle,
     thumbnails_dir: &str,
 ) -> Result<(), ApplicationError> {
+    let state: tauri::State<AppState> = app_handle.state();
     let thumbnails_dir_for_scan = thumbnails_dir.to_string();
 
     let (db_data, existing_thumbnails) = tokio::try_join!(
@@ -46,11 +46,11 @@ pub async fn sync(
         }
     )?;
 
-    let current_db_hashes = state.get_all_hashes()?;
+    let current_db_hashes: AHashSet<&String> = db_data.iter().map(|(_, hash, _)| hash).collect();
 
     let to_delete: Vec<_> = existing_thumbnails
         .iter()
-        .filter(|hash| !current_db_hashes.contains(*hash))
+        .filter(|hash| !current_db_hashes.contains(hash))
         .cloned()
         .collect();
 

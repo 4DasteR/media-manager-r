@@ -49,7 +49,7 @@ pub fn update_settings(
     if needs_rescan {
         let sync_dirs = directories;
         let mut watcher = state.file_watcher.lock()?;
-        if let Err(e) = watcher.start(sync_dirs.clone(), state.pool.clone(), app_handle.clone()) {
+        if let Err(e) = watcher.start(sync_dirs.clone(), app_handle.clone()) {
             eprintln!("Failed to restart file watcher: {}", e);
         }
 

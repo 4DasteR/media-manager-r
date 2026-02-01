@@ -1,11 +1,11 @@
-use crate::app_state::DbPool;
+use crate::app_state::{AppState, DbPool};
 use crate::data_sync;
 use notify::RecursiveMode;
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
 use std::path::Path;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{Emitter, Manager};
 
 #[derive(thiserror::Error, Debug)]
 pub enum FileWatcherError {
@@ -32,12 +32,11 @@ impl FileWatcherManager {
     pub fn start(
         &mut self,
         directories: Vec<String>,
-        pool: DbPool,
-        app_handle: AppHandle,
+        app_handle: tauri::AppHandle,
     ) -> Result<(), FileWatcherError> {
         self.stop();
-
-        let pool_clone = pool.clone();
+        let state: tauri::State<AppState> = app_handle.state();
+        let pool_clone = state.pool.clone();
         let dirs_clone = directories.clone();
 
         let mut debouncer = new_debouncer(

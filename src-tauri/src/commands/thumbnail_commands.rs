@@ -124,7 +124,7 @@ pub async fn sync_thumbnails(
     THUMBNAIL_GEN_PENDING.store(true, Ordering::Release);
 
     while THUMBNAIL_GEN_PENDING.swap(false, Ordering::Acquire) {
-        sync(&state, &app_handle, &thumbnails_dir).await?;
+        sync(&app_handle, &thumbnails_dir).await?;
     }
 
     THUMBNAIL_GEN_FLAG.store(false, Ordering::Release);

@@ -106,20 +106,6 @@ impl AppState {
         Ok(paths)
     }
 
-    pub fn get_all_hashes(&self) -> Result<AHashSet<String>, StateError> {
-        let conn = self.pool.get()?;
-        let mut stmt = conn.prepare("SELECT hash FROM files")?;
-
-        let rows = stmt.query_map([], |row| row.get(0))?;
-        let mut hashes = AHashSet::new();
-
-        for hash in rows {
-            hashes.insert(hash?);
-        }
-
-        Ok(hashes)
-    }
-
     pub fn get_page(
         &self,
         page_num: u64,
