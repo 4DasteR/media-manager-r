@@ -1,4 +1,4 @@
-export type ViewMode = "gallery" | "tags" | "settings" | null
+export type ViewMode = "gallery" | "tags" | "containers" | "settings" | null
 
 export interface MediaFileRaw {
     file_id: number
@@ -14,6 +14,11 @@ export interface MediaFileRaw {
     created_at: number
     modified_at: number
     tags: string[]
+}
+
+export interface Tag {
+    tag_id: number
+    name: string
 }
 
 interface MediaFileBase {
@@ -81,10 +86,31 @@ export interface Resolution {
     aliases?: string[]
 }
 
-export interface GalleryState{
+export interface GalleryState {
     pageNum: number
     pageSize: number
     columns: number
     rows: number
     sortOption: SortOption
+    fileFilter: FileFilter
+    filterExpanded: boolean
+    filterContent: string
+}
+
+export type FilesCountResult = [number, boolean]
+
+export type PopupMode = 'RenameFile' | 'MoveFile' | 'DeleteFile' | null
+
+export interface Popup {
+    mode: PopupMode,
+    visible: boolean
+}
+
+export interface FileFilter {
+    image: boolean
+    video: boolean
+    audio: boolean
+    names?: string[]
+    tags?: string[]
+    extensions?: string[]
 }

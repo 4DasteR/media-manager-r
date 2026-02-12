@@ -1,21 +1,33 @@
 <script lang="ts">
     import '../global.scss'
-    import {flipHideSidebarSwitch} from "../stores/general.svelte.js";
+    import {flipHideSidebarSwitch, galleryState, resetFilter, view} from "../stores/general.svelte.js";
+
+    const resetPage = () => {
+        if (view.isGallery()) {
+            galleryState.pageNum = 1
+            resetFilter()
+        }
+    }
 </script>
 
-<div>
+<div id="menuMain">
     <div id="logo">
         <button onclick={flipHideSidebarSwitch}>
-            <img src="/menu.svg" alt="-">
+            <img src="/assets/menu.svg" alt="-">
         </button>
     </div>
     <div class="elem">
-        <img src="/favicon.svg" alt="MMR">
+        <a href="/" onclick={resetPage}><img src="/favicon.svg" alt="MMR"></a>
     </div>
 </div>
 
 <style lang="scss">
-  div {
+  @mixin size($width, $height: $width) {
+    width: $width;
+    height: $height;
+  }
+
+  #menuMain {
     width: 100%;
     height: 100%;
     display: flex;
@@ -29,10 +41,10 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      flex-shrink: 0;
 
       & > button {
-        width: 2.25vw;
-        height: 2.25vw;
+        @include size(min(2.25vw, 2.65rem));
         border-radius: 50%;
         padding: .2vw;
         cursor: pointer;
@@ -55,8 +67,8 @@
     }
 
     .elem {
-      width: calc(100% - 3.4vw);
-      max-width: calc(100% - 4rem);
+      flex: 1;
+      min-width: 0;
       height: 100%;
       background: linear-gradient(to right, var(--color-primary), var(--color-primary-gradient));
       display: flex;
@@ -64,13 +76,16 @@
       position: relative;
       align-items: center;
 
-      img {
-        width: 2.4vw;
-        height: 2.4vw;
+      a {
+        @include size(min(2.4vw, 2.827rem));
         margin-left: .25rem;
         font-size: clamp(1rem, .9vw, 2.2rem);
         font-weight: bold;
-        color: var(--color-sidebar)
+        color: var(--color-sidebar);
+
+        img {
+          @include size(100%);
+        }
       }
     }
   }

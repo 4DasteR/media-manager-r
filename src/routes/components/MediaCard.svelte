@@ -9,6 +9,7 @@
         upperFirstLetter,
         upperFirstLetterInWords
     } from "../../utilities/util"
+    import {convertIntoFilter, galleryState, resetFilter} from "../../stores/general.svelte";
 
     const {mediaFile, srcUrl, thumbnailsLoaded}: {
         mediaFile: MediaFile,
@@ -60,12 +61,26 @@
         }
         return null
     })
+
+    const filterByType = (type: 'image' | 'video' | 'audio') => {
+        resetFilter()
+        galleryState.fileFilter.image = type === 'image'
+        galleryState.fileFilter.video = type === 'video'
+        galleryState.fileFilter.audio = type === 'audio'
+    }
+
+    const filterBy = (prefix: 'tag' | 'ext', value: string) => {
+        resetFilter()
+        galleryState.filterContent = `$${prefix}:${value}`
+        convertIntoFilter(galleryState.filterContent)
+        galleryState.filterExpanded = true
+    }
 </script>
 
 <div class="media-card">
     <a class="thumbnail" href="/media/{mediaFile.file_id}">
-        <img src={srcUrl ? srcUrl : (fallBack ? fallBack :`/${mediaFile.media_type}.svg`)} alt={mediaFile.path}
-             decoding="async">
+        <img src={srcUrl ? srcUrl : (fallBack ? fallBack :`/assets/${mediaFile.media_type}.svg`)}
+             alt={mediaFile.path} decoding="async">
     </a>
     <div class="name">
         <a class="text-link" href="/media/{mediaFile.file_id}">{trimText(namePath.name)}</a>
@@ -74,10 +89,12 @@
         <a class="text-link" href="/media/{mediaFile.file_id}">{trimText(namePath.directory)}</a>
     </div>
     <div class="tags">
-        <button class="tag {mediaFile.media_type}">
-            <img src="/{mediaFile.media_type}.svg" alt="">{upperFirstLetter(mediaFile.media_type)}
+        <button class="tag {mediaFile.media_type}" onclick={() => filterByType(mediaFile.media_type)}>
+            <img src="/assets/{mediaFile.media_type}.svg" alt="">{upperFirstLetter(mediaFile.media_type)}
         </button>
-        <button class="tag">{mediaFile.extension.toUpperCase()}</button>
+        <button class="tag" onclick={() => filterBy('ext', mediaFile.extension)}>
+            {mediaFile.extension.toUpperCase()}
+        </button>
         {#if resolution}
             <div class="tag" title={resolution.size !== resolution.standard ? resolution.size : undefined}>
                 {resolution.standard}
@@ -86,8 +103,8 @@
         {#if duration}
             <div class="tag">{duration}</div>
         {/if}
-        {#each mediaFile.tags as tag}
-            <button class="tag">{upperFirstLetterInWords(tag)}</button>
+        {#each mediaFile.tags as tag (tag)}
+            <button class="tag" onclick={() => filterBy('tag', tag)}>{upperFirstLetterInWords(tag)}</button>
         {/each}
     </div>
 </div>
@@ -210,7 +227,7 @@
         width: fit-content;
         height: auto;
         font-size: clamp(8px, 6.5cqw, 14px);
-        background: #e3e3e3;
+        background: var(--color-gallery-tag);
         border: none;
         box-sizing: border-box;
         cursor: pointer;

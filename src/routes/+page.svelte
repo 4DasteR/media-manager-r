@@ -1,6 +1,6 @@
 <script lang="ts">
     import '../global.scss'
-    import Gallery from "./gallery/Gallery.svelte"
+    import Gallery from "./components/Gallery.svelte"
     import Sidebar from "../fragments/Sidebar.svelte";
     import Menu from "../fragments/Menu.svelte"
     import {listen} from "@tauri-apps/api/event"
@@ -11,7 +11,7 @@
         const setupSync = async () => {
             const unlisten = await listen('sync-completed', (event) => {
                 syncState.isSynced = event.payload as boolean
-                syncThumbnails()
+                if(syncState.isSynced) syncThumbnails()
             })
 
             const sync = await startSync()
@@ -47,19 +47,17 @@
     <p>Syncing files...</p>
 {/if}
 
-<style>
+<style lang="scss">
     #container {
         display: flex;
         flex-direction: column;
-        width: 100vw;
+        width: 100%;
         height: 100vh;
         overflow: hidden;
         user-select: none;
 
         #menu {
-            width: 102%;
-            height: min(3vw, 4rem);
-            /*box-shadow: 0 min(.125vw, .15rem) min(.3vw, .35rem) min(.05vw, .6rem) #00000045;*/
+            flex: 1;
         }
 
         main {

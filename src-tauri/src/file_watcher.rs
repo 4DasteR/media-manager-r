@@ -1,5 +1,6 @@
-use crate::app_state::{AppState, DbPool};
+use crate::app_state::AppState;
 use crate::data_sync;
+use notify::EventKind::*;
 use notify::RecursiveMode;
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
@@ -44,10 +45,9 @@ impl FileWatcherManager {
             None,
             move |result: DebounceEventResult| match result {
                 Ok(events) => {
-                    let has_relevant_events = events.iter().any(|event| {
-                        use notify::EventKind::*;
-                        matches!(event.kind, Create(_) | Modify(_) | Remove(_))
-                    });
+                    let has_relevant_events = events
+                        .iter()
+                        .any(|event| matches!(event.kind, Create(_) | Modify(_) | Remove(_)));
 
                     if has_relevant_events {
                         if let Ok(mut conn) = pool_clone.get() {
@@ -55,7 +55,7 @@ impl FileWatcherManager {
                                 Ok(_) => {
                                     let _ = app_handle.emit("sync-completed", true);
                                 }
-                                Err(e) => {
+                                Err(_) => {
                                     let _ = app_handle.emit("sync-completed", false);
                                 }
                             }
@@ -67,8 +67,7 @@ impl FileWatcherManager {
                 }
             },
         )?;
-
-        // Watch all configured directories
+        
         for dir in &directories {
             let path = Path::new(dir);
             if path.exists() && path.is_dir() {

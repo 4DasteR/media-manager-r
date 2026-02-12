@@ -1,24 +1,17 @@
 import {invoke} from "@tauri-apps/api/core"
 import type {
     ApplicationError,
-    AudioFile,
+    AudioFile, FileFilter, FilesCountResult,
     ImageFile,
     MediaFile,
     MediaFileRaw,
     Result,
     Settings,
     SortOption,
+    Tag,
     VideoFile,
 } from "../constants/types"
 
-/**
- * Helper to invoke a Tauri command and wrap the response in a Result object.
- * Catches any errors thrown by the backend and formats them as ApplicationError.
- *
- * @param cmd - The command label to invoke.
- * @param payload - Optional parameters to pass to the command.
- * @returns A Result containing the data on success or an ApplicationError on failure.
- */
 const invokeWithResult = async <T>(
     cmd: string,
     payload?: any
@@ -71,38 +64,22 @@ const mapRawFile = (r: MediaFileRaw) => {
     }
 }
 
-/**
- * Fetches a specific page of media files from the database.
- * Transforms raw backend data into strongly typed MediaFile objects (Image, Audio, or Video).
- *
- * @param pageNum - The index of the page to fetch.
- * @param pageSize - The number of items per page.
- * @param sortOption - The sorting criteria (e.g., Newest, Oldest, Name).
- * @returns A promise resolving to an array of processed MediaFile objects.
- * @throws Error if an unknown media type is encountered in the raw data.
- */
 export const getPage = async (
     pageNum: number,
     pageSize: number,
-    sortOption: SortOption
+    sortOption: SortOption,
+    fileFilter: FileFilter
 ): Promise<MediaFile[]> => {
     const raw: MediaFileRaw[] = await invoke("get_page", {
         pageNum,
         pageSize,
         sortOption,
+        fileFilter
     })
 
     return raw.map(mapRawFile)
 }
 
-/**
- * Fetches media file from the database by its ID.
- * Transforms raw backend data into strongly typed MediaFile objects (Image, Audio, or Video).
- *
- * @param fileId The ID of the file to fetch.
- * @returns A promise resolving to a Result of MediaFile object.
- * @throws Error if an unknown media type is encountered in the raw data.
- */
 export const getFile = async (fileId: number): Promise<Result<MediaFile>> => {
     const result = await invokeWithResult<MediaFileRaw>('get_file', {fileId})
 
@@ -120,68 +97,34 @@ export const getFile = async (fileId: number): Promise<Result<MediaFile>> => {
     return result as Result<MediaFile>
 }
 
-/**
- * Retrieves additional metadata about the collection.
- * Currently, fetches the total number of files in the database.
- *
- * @returns A Result containing the total file count.
- */
-export const getAdditionalData = async (): Promise<Result<number>> =>
-    invokeWithResult("get_additional_data")
+export const getAdditionalData = async (fileFilter: FileFilter): Promise<Result<FilesCountResult>> =>
+    invokeWithResult("get_additional_data", {fileFilter})
 
-/**
- * Retrieves all unique tags currently registered in the database.
- *
- * @returns A promise resolving to a list of tag strings.
- */
-export const getTags = (): Promise<string[]> => invoke("get_tags")
+export const getTags = (): Promise<Tag[]> => invoke("get_tags")
 
-/**
- * Registers a list of new tags in the database.
- *
- * @param tags - Array of strings representing the tags to add.
- * @returns A Result indicating success or failure.
- */
-export const addTags = (tags: string[]): Promise<Result<null>> =>
-    invokeWithResult("add_tags", {tags})
+export const getTagsLike = (like: string): Promise<Tag[]> => invoke('get_tags_like', {like})
 
-/**
- * Deletes a specific tag from the database.
- *
- * @param tag - The tag string to delete.
- * @returns A Result indicating success or failure.
- */
+export const getTagsWithCount = (): Promise<Record<string, number>> =>
+    invoke('get_tags_with_count')
+
+export const addTag = (tag: string): Promise<Result<null>> =>
+    invokeWithResult("add_tag", {tag})
+
 export const deleteTag = (tag: string): Promise<Result<null>> =>
     invokeWithResult("delete_tag", {tag})
 
-/**
- * Initiates the synchronization process between the filesystem and the database.
- * This runs as a background task and emits 'sync-completed' events.
- *
- * @returns A Result indicating if the command was successfully invoked.
- */
+export const addTagToFile = (fileId: number, tagId: number): Promise<Result<null>> =>
+    invokeWithResult('add_tag_to_file', {fileId, tagId})
+
+export const removeTagFromFile = (fileId: number, tagId: number): Promise<Result<null>> =>
+    invokeWithResult('remove_tag_from_file', {fileId, tagId})
+
 export const startSync = (): Promise<Result<null>> =>
     invokeWithResult("start_sync")
 
-/**
- * Retrieves the current application configuration.
- *
- * @returns A Result containing the Settings object.
- */
 export const getSettings = (): Promise<Result<Settings>> =>
     invokeWithResult("get_settings")
 
-/**
- * Updates application settings.
- *
- * Side Effects:
- * - If directories change, triggers a database resync.
- * - If the thumbnails directory changes, moves existing thumbnails to the new location.
- *
- * @param directories - List of directory paths to scan for media.
- * @param thumbnailsDir - Optional custom path for storing thumbnails.
- * @returns A Result containing a boolean indicating if changes were processed successfully.
- */
 export const updateSettings = (
     directories: string[],
     thumbnailsDir?: string
@@ -191,24 +134,12 @@ export const updateSettings = (
         thumbnailsDir,
     })
 
-/**
- * Checks if a generated thumbnail file exists for a specific media hash.
- *
- * @param hash - The unique hash of the file.
- * @returns A Result containing true if the thumbnail exists, false otherwise.
- */
 export const thumbnailExists = (hash: string): Promise<Result<boolean>> =>
     invokeWithResult("thumbnail_exists", {hash})
 
 export const thumbnailsExist = (hashes: string[]): Promise<Result<Record<string, boolean>>> =>
     invokeWithResult("thumbnails_exist", {hashes})
 
-/**
- * Starts the background process to generate missing thumbnails and clean up orphans.
- * This process utilizes multi-threading and emits 'thumbnail-generation' events (start/finish).
- *
- * @returns A Result indicating if the process started successfully.
- */
 export const syncThumbnails = (): Promise<Result<null>> =>
     invokeWithResult("sync_thumbnails")
 
@@ -258,3 +189,9 @@ export const readThumbnails = async (
 
     return result as Result<Record<string, Uint8Array>>
 }
+
+export const moveRenameFile = async (oldPath: string, newPath: string): Promise<Result<null>> =>
+    invokeWithResult('move_file', {oldPath, newPath})
+
+export const deleteFile = async (path: string): Promise<Result<null>> =>
+    invokeWithResult('delete_file', {path})

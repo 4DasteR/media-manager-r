@@ -1,140 +1,37 @@
 <script lang="ts">
     import '../../../global.scss'
-    import {onMount, tick} from "svelte"
+    import {onMount, onDestroy} from "svelte"
     import {page} from '$app/state'
     import {goto} from "$app/navigation"
-    import type {MediaFile} from "../../../constants/types";
-    import {getFile, readThumbnail, getTags} from "../../../utilities/commands";
+    import type {MediaFile, Popup, PopupMode, Tag} from "../../../constants/types";
+    import * as CMD from "../../../utilities/commands";
     import Sidebar from "../../../fragments/Sidebar.svelte";
     import Menu from "../../../fragments/Menu.svelte";
-    import {view} from "../../../stores/general.svelte";
-    import {formatDuration, formatSize, makeBlobURL, upperFirstLetterInWords} from "../../../utilities/util";
+    import PopupWindow from '../components/PopupWindow.svelte'
+    import {convertIntoFilter, galleryState, resetFilter, view} from "../../../stores/general.svelte";
+    import {
+        createDebounce,
+        formatDuration,
+        formatSize,
+        makeBlobURL,
+        upperFirstLetterInWords
+    } from "../../../utilities/util";
     import {convertFileSrc} from "@tauri-apps/api/core";
+    import {openPath} from "@tauri-apps/plugin-opener";
 
     let mediaFile: MediaFile | undefined = $state()
     let posterURL: string | undefined = $state()
-    let existingTags: string[] = $state([])
-    const isLandscape = $derived(mediaFile && mediaFile.media_type !== 'audio' ? mediaFile.width > mediaFile.height : false)
-    const srcPath: string | undefined = $derived(mediaFile ? convertFileSrc(mediaFile.path) : undefined)
-
+    let filteredTags: Tag[] = $state([])
     let newTagInput = $state('')
-    let newTagElement: HTMLInputElement | undefined = $state()
     let showDropdown = $state(false)
     let dropdownPosition = $state({top: 0, left: 0, minWidth: 0})
     let selectedIndex = $state(-1)
-
-    const filteredTags = $derived.by(() => {
-        if (newTagInput.length < 2) return []
-        const search = newTagInput.toLowerCase()
-        return existingTags.filter(tag => tag.includes(search) && !mediaFile?.tags.includes(tag)).slice(0, 10)
-    })
-
-    const updateDropdownPosition = async () => {
-        if (!newTagElement) return
-        await tick()
-        const rect = newTagElement.getBoundingClientRect()
-        dropdownPosition = {
-            top: rect.bottom + 2,
-            left: rect.left,
-            minWidth: rect.width
-        }
-    }
-
-    const handleInput = async () => {
-        if (newTagInput.length >= 2 && filteredTags.length > 0) {
-            showDropdown = true
-            await updateDropdownPosition()
-
-        } else showDropdown = false
-
-        selectedIndex = -1
-    }
-
-    const handleFocus = async () => {
-        if (newTagInput.length >= 2 && filteredTags.length > 0) {
-            showDropdown = true
-            await updateDropdownPosition()
-        }
-    }
-
-    const handleBlur = () => {
-        setTimeout(() => {
-            showDropdown = false
-            selectedIndex = -1
-        }, 150)
-    }
-
-    const selectTag = (tag: string) => {
-        newTagInput = upperFirstLetterInWords(tag)
-        showDropdown = false
-        selectedIndex = -1
-        newTagElement?.focus()
-    }
-
-    const handleKeydown = (e: KeyboardEvent) => {
-        if (!showDropdown || filteredTags.length === 0) {
-            if (e.key === 'ArrowDown' && newTagInput.length >= 2 && filteredTags.length > 0) {
-                showDropdown = true
-                updateDropdownPosition()
-            }
-            return
-        }
-
-        switch (e.key) {
-            case 'ArrowDown':
-                e.preventDefault()
-                selectedIndex = Math.min(selectedIndex + 1, filteredTags.length - 1)
-                break
-            case 'ArrowUp':
-                e.preventDefault()
-                selectedIndex = Math.max(selectedIndex - 1, -1)
-                break
-            case 'Enter':
-                if (selectedIndex >= 0) {
-                    e.preventDefault()
-                    selectTag(filteredTags[selectedIndex])
-                }
-                break
-            case 'Escape':
-                e.preventDefault()
-                showDropdown = false
-                selectedIndex = -1
-                break
-            case 'Tab':
-                showDropdown = false
-                selectedIndex = -1
-                break
-        }
-    }
-
-    const highlightMatch = (text: string, search: string): string => {
-        if (!search) return text
-        const lowerText = text.toLowerCase()
-        const lowerSearch = search.toLowerCase()
-        const index = lowerText.indexOf(lowerSearch)
-        if (index === -1) return text
-
-        const before = text.slice(0, index)
-        const match = text.slice(index, index + search.length)
-        const after = text.slice(index + search.length)
-
-        return `${before}<strong>${match}</strong>${after}`
-    }
-
-    const loadMediaFile = async (fileID: number) => {
-        const result = await getFile(fileID)
-        if (result.success) mediaFile = result.data
-    }
-
-    const loadVideoPoster = async () => {
-        if (!mediaFile || mediaFile.media_type !== 'audio') return
-        const result = await readThumbnail(mediaFile.hash)
-        if (result.success) posterURL = makeBlobURL(result.data)
-    }
-
-    const loadExistingTags = async () => {
-        existingTags = await getTags()
-    }
+    let popup: Popup = $state({mode: null, visible: false})
+    let deleted: boolean = $state(false)
+    let newTagElement: HTMLInputElement | undefined = $state()
+    let videoElement: HTMLVideoElement | undefined = $state()
+    const isLandscape = $derived(mediaFile?.media_type !== 'audio' && mediaFile ? mediaFile.width > mediaFile.height : false)
+    const srcPath = $derived(mediaFile ? convertFileSrc(mediaFile.path) : undefined)
 
     const resolution = $derived.by(() => {
         if (!mediaFile) return undefined
@@ -150,17 +47,215 @@
         }
     })
 
+    const searchTags = createDebounce(async (searchTerm: string) => {
+        const currentFileTags = mediaFile?.tags || []
+        const tags = await CMD.getTagsLike(searchTerm)
+
+        if (newTagInput === searchTerm) filteredTags = tags.filter(tag => !currentFileTags.includes(tag.name))
+    }, 150)
+
+    const updateDropdownPosition = async () => {
+        if (!newTagElement) return
+        const rect = newTagElement.getBoundingClientRect()
+        dropdownPosition = {
+            top: rect.bottom + 2,
+            left: rect.left,
+            minWidth: rect.width
+        }
+    }
+
+    const handleInput = () => {
+        selectedIndex = -1
+        if (newTagInput.length >= 2) {
+            showDropdown = true
+            updateDropdownPosition()
+            searchTags(newTagInput)
+        } else {
+            searchTags.cancel()
+            showDropdown = false
+            filteredTags = []
+        }
+    }
+
+    const handleFocus = () => {
+        if (newTagInput.length >= 2 && filteredTags.length > 0) {
+            showDropdown = true
+            updateDropdownPosition()
+        }
+    }
+
+    const handleBlur = () => {
+        showDropdown = false
+        selectedIndex = -1
+    }
+
+    const selectTag = (tag: Tag) => {
+        newTagInput = upperFirstLetterInWords(tag.name)
+        showDropdown = false
+        selectedIndex = -1
+        searchTags.cancel()
+        newTagElement?.focus()
+    }
+
+    const handleKeydown = (e: KeyboardEvent) => {
+        if (!showDropdown || filteredTags.length === 0) {
+            if (e.key === 'ArrowDown' && newTagInput.length >= 2) {
+                showDropdown = true
+                updateDropdownPosition()
+            }
+            return
+        }
+
+        switch (e.key) {
+            case 'ArrowDown':
+                e.preventDefault()
+                selectedIndex = (selectedIndex + 1) % filteredTags.length
+                break
+            case 'ArrowUp':
+                e.preventDefault()
+                selectedIndex = selectedIndex <= 0 ? filteredTags.length - 1 : selectedIndex - 1
+                break
+            case 'Enter':
+                e.preventDefault()
+                if (selectedIndex >= 0 && filteredTags[selectedIndex]) {
+                    selectTag(filteredTags[selectedIndex])
+                } else if (filteredTags.length > 0) {
+                    selectTag(filteredTags[0])
+                }
+                break
+            case 'Escape':
+                e.preventDefault()
+                showDropdown = false
+                selectedIndex = -1
+                break
+            case 'Tab':
+                showDropdown = false
+                break
+        }
+    }
+
+    const handleGlobalKeydown = (e: KeyboardEvent) => {
+        const target = document.activeElement as HTMLElement
+        if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
+        if (!mediaFile || mediaFile.media_type !== 'video' || !videoElement) return
+
+        const timeStep = e.shiftKey ? 30 : 5
+        const volStep = 0.1
+
+        switch (e.key) {
+            case 'ArrowLeft':
+                e.preventDefault()
+                videoElement.currentTime = Math.max(0, videoElement.currentTime - timeStep)
+                break
+            case 'ArrowRight':
+                e.preventDefault()
+                videoElement.currentTime = Math.min(videoElement.duration, videoElement.currentTime + timeStep)
+                break
+            case 'ArrowUp':
+                e.preventDefault()
+                videoElement.muted = false
+                videoElement.volume = Math.min(1, videoElement.volume + volStep)
+                break
+            case 'ArrowDown':
+                e.preventDefault()
+                videoElement.volume = Math.max(0, videoElement.volume - volStep)
+                break
+            case 'm':
+            case 'M':
+                e.preventDefault()
+                videoElement.muted = !videoElement.muted
+                break
+            case ' ':
+                e.preventDefault()
+                videoElement.paused ? videoElement.play() : videoElement.pause()
+                break
+        }
+    }
+
+    const highlightMatch = (text: string, search: string) => {
+        if (!search) return text
+        const index = text.toLowerCase().indexOf(search.toLowerCase())
+        if (index === -1) return text
+        return `${text.slice(0, index)}<strong>${text.slice(index, index + search.length)}</strong>${text.slice(index + search.length)}`
+    }
+
+    const openPopup = (mode: PopupMode) => {
+        popup.mode = mode
+        popup.visible = true
+    }
+
+    const loadMediaFile = async (fileID: number) => {
+        const result = await CMD.getFile(fileID)
+        if (result.success) {
+            mediaFile = result.data
+            if (mediaFile.media_type === 'audio') await loadPoster()
+        }
+    }
+
+    const loadPoster = async () => {
+        if (!mediaFile) return
+        if (posterURL) URL.revokeObjectURL(posterURL)
+
+        const result = await CMD.readThumbnail(mediaFile.hash)
+        if (result.success) posterURL = makeBlobURL(result.data)
+    }
+
+    const getTagByName = (tag: string) => filteredTags.find(t => t.name === tag.toLowerCase())
+
+    const addNewTag = async () => {
+        if (!mediaFile) return
+        const newTag = getTagByName(newTagInput)
+        if (!newTag) return
+
+        const result = await CMD.addTagToFile(mediaFile.file_id, newTag.tag_id)
+        if (result.success) {
+            await loadMediaFile(mediaFile.file_id)
+            newTagInput = ''
+            filteredTags = []
+            searchTags.cancel()
+        }
+    }
+
+    const removeTag = async (tag: string) => {
+        if (!mediaFile) return
+        const tags = await CMD.getTagsLike(tag)
+        const tagId = tags.find(t => t.name === tag.toLowerCase())?.tag_id
+        if (!tagId) return
+
+        const result = await CMD.removeTagFromFile(mediaFile.file_id, tagId)
+        if (result.success) await loadMediaFile(mediaFile.file_id)
+    }
+
+    const openFile = async () => {
+        if (mediaFile) await openPath(mediaFile.path).catch(console.error)
+    }
+
+    const filterByTag = (tag: string) => {
+        resetFilter()
+        galleryState.filterContent = `$tag:${tag}`
+        convertIntoFilter(galleryState.filterContent)
+        galleryState.filterExpanded = true
+    }
+
     onMount(() => {
-        const fileID = Number(page.params.id)
-        if (!fileID) goto('/')
-        loadMediaFile(fileID).then(() => {
-            loadVideoPoster()
-            loadExistingTags()
-        })
         view.clear()
+        const fileID = Number(page.params.id)
+        if (!fileID) return goto('/', {replaceState: true})
+
+        loadMediaFile(fileID)
+    })
+
+    $effect(() => {
+        if (deleted) goto('/', {replaceState: true})
+    })
+
+    onDestroy(() => {
+        if (posterURL) URL.revokeObjectURL(posterURL)
+        searchTags.cancel()
     })
 </script>
 
+<svelte:window onresize={() => showDropdown && updateDropdownPosition()} onkeydown={handleGlobalKeydown}/>
 {#if mediaFile}
     <div id="container">
         <div id="menu">
@@ -169,71 +264,120 @@
         <main>
             <Sidebar/>
             <div id="data">
-                <div id="tags" class="mediaData side">
+                <div id="tags" class="mediaData side" onscroll={() => showDropdown && updateDropdownPosition()}>
                     <span class="header">Tags</span>
                     <div id="newTag">
                         <input name="newTag" type="search" autocomplete="off" placeholder="Search tags..."
                                bind:this={newTagElement} bind:value={newTagInput} oninput={handleInput}
                                onfocus={handleFocus} onblur={handleBlur} onkeydown={handleKeydown}>
-                        <button>Add</button>
+                        <button onclick={addNewTag}>Add</button>
                     </div>
+
                     {#if mediaFile.tags.length === 0}
-                        <span><i>No tags yet...</i></span>
+                        <span class="noTags">No tags yet...</span>
                     {/if}
+
                     {#each mediaFile.tags as tag (tag)}
-                        <span>{upperFirstLetterInWords(tag)}</span>
+                        <span class="tag">
+                            <span>
+                                -
+                                <a href="/" class="tagLink" onclick={() => filterByTag(tag)}>
+                                    {upperFirstLetterInWords(tag)}
+                                </a>
+                            </span>
+                            <button class="removeTag" onclick={() => removeTag(tag)}>×</button>
+                        </span>
                     {/each}
                 </div>
+
                 <div id="mediaContent">
                     <div class="path-header">{mediaFile.path}</div>
                     <div class="media-wrapper">
                         {#if mediaFile.media_type === 'image'}
                             <img class="content" src={srcPath} alt={mediaFile.path}>
                         {:else if mediaFile.media_type === 'video'}
-                            <video class="content" class:landscape={isLandscape} class:portrait={!isLandscape} controls
-                                   controlslist="nodownload" preload="metadata" muted disablepictureinpicture>
+                            <video class="content"
+                                   class:landscape={isLandscape}
+                                   class:portrait={!isLandscape}
+                                   controls
+                                   controlslist="nodownload"
+                                   preload="metadata"
+                                   muted
+                                   disablepictureinpicture
+                                   bind:this={videoElement}
+                                   tabindex="-1"
+                                   onfocus={(e) => e.currentTarget.blur()}
+                                   onclick={(e) => e.currentTarget.blur()}>
                                 <source src={srcPath}>
                                 <track kind="captions" src="">
                             </video>
                         {:else}
                             <div class="content audio">
-                                <img src={posterURL} alt="">
+                                <img src={posterURL} alt="Album Art">
                                 <audio src={srcPath} controls controlslist="nodownload" preload="metadata"></audio>
                             </div>
-
                         {/if}
                     </div>
                 </div>
+
                 <div id="special" class="side">
                     <div id="metadata" class="mediaData">
                         <span class="header">Metadata</span>
                         <span>File size: {formatSize(mediaFile.size)}</span>
                         <span>Created: {mediaFile.created_at.toLocaleString()}</span>
                         <span>Modified: {mediaFile.modified_at.toLocaleString()}</span>
-                        {#if resolution}
-                            <span>Size: {resolution}</span>
-                        {/if}
-                        {#if duration}
-                            <span>Duration: {duration}</span>
-                        {/if}
+                        {#if resolution}<span>Size: {resolution}</span>{/if}
+                        {#if duration}<span>Duration: {duration}</span>{/if}
                     </div>
+
                     <div id="options" class="mediaData">
                         <span class="header">Options</span>
+                        <button onclick={() => openPopup('RenameFile')}>
+                            <img src="/assets/options/edit.svg" alt="">
+                            <span>Rename</span>
+                        </button>
+                        <button onclick={() => openPopup('MoveFile')}>
+                            <img src="/assets/options/move.svg" alt="">
+                            <span>Move</span>
+                        </button>
+                        <button onclick={() => openPopup('DeleteFile')}>
+                            <img src="/assets/options/delete.svg" alt="">
+                            <span>Delete</span>
+                        </button>
+                        <button onclick={openFile}>
+                            <img src="/assets/options/open.svg" alt="">
+                            <span>Open</span>
+                        </button>
                     </div>
                 </div>
             </div>
         </main>
     </div>
+    {#if popup.mode && popup.visible}
+        <PopupWindow bind:mode={popup.mode}
+                     bind:filePath={mediaFile.path}
+                     bind:deleted={deleted}
+                     bind:visible={popup.visible}/>
+    {/if}
 {/if}
 
-<!-- Dropdown Portal -->
+<!-- PORTAL DROPDOWN -->
 {#if showDropdown && filteredTags.length > 0}
-    <div class="tag-dropdown-portal"
-         style="top: {dropdownPosition.top}px; left: {dropdownPosition.left}px; min-width: {dropdownPosition.minWidth}px;">
-        {#each filteredTags as tag, i (tag)}
-            <button type="button" class="dropdown-item" class:selected={i === selectedIndex}
-                    onmousedown={() => selectTag(tag)} onmouseenter={() => selectedIndex = i}>
-                {@html highlightMatch(upperFirstLetterInWords(tag), newTagInput)}
+    <div
+            class="tag-dropdown-portal"
+            style:top="{dropdownPosition.top}px"
+            style:left="{dropdownPosition.left}px"
+            style:min-width="{dropdownPosition.minWidth}px"
+    >
+        {#each filteredTags as tag, i (tag.tag_id)}
+            <button
+                    type="button"
+                    class="dropdown-item"
+                    class:selected={i === selectedIndex}
+                    onmousedown={(e) => { e.preventDefault(); selectTag(tag); }}
+                    onmouseenter={() => selectedIndex = i}
+            >
+                {@html highlightMatch(upperFirstLetterInWords(tag.name), newTagInput)}
             </button>
         {/each}
     </div>
@@ -261,9 +405,9 @@
     @include size(100vw, 100vh);
     overflow: hidden;
     user-select: none;
+    position: absolute;
 
     #menu {
-      width: 102%;
       flex: 1;
     }
 
@@ -303,8 +447,10 @@
             box-sizing: border-box;
             font-size: clamp(10px, .95vw, 18px);
             line-height: 1.3;
-            color: #666;
+            color: var(--color-data-text);
+          }
 
+          & > span {
             &.header {
               font-weight: bold;
               border-bottom: 1px solid var(--color-accent);
@@ -312,6 +458,49 @@
               font-size: clamp(10px, 1.2vw, 22px);
               text-align: center;
               color: var(--color-text);
+            }
+          }
+
+          & > .tag {
+            display: flex;
+            flex-direction: row;
+            line-height: 1.05;
+
+            & > span:not(.removeTag) {
+              flex: 1;
+
+              & > .tagLink {
+                @include size(fit-content);
+                text-decoration: none;
+                cursor: pointer;
+
+                &:hover {
+                  text-decoration: underline;
+                }
+
+                &:focus {
+                  outline: 2px solid var(--color-accent);
+                  outline-offset: -2px;
+                }
+              }
+            }
+
+            & > .removeTag {
+              @include size(fit-content);
+              color: var(--color-accent);
+              font-weight: bold;
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              padding: 1px 2px;
+              box-sizing: border-box;
+              background: transparent;
+              border: none;
+              cursor: pointer;
+
+              &:focus {
+                outline: none;
+              }
             }
           }
         }
@@ -328,6 +517,7 @@
             padding: .2vw 0;
             box-sizing: border-box;
             position: relative;
+            margin-bottom: .25cqh;
 
             & > input, & > button {
               box-sizing: border-box;
@@ -355,7 +545,15 @@
               background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
               color: var(--color-sidebar);
               font-weight: bold;
+
+              &:hover {
+                background: linear-gradient(135deg, var(--color-primary-hover), var(--color-secondary-hover));
+              }
             }
+          }
+
+          & > .noTags {
+            font-style: italic;
           }
         }
 
@@ -377,6 +575,36 @@
 
           #options {
             flex: 1;
+            gap: 1cqh;
+
+            & > button {
+              width: auto;
+              height: min(3cqh, 2rem);
+              border-radius: .25vw;
+              padding: .5cqw;
+              box-sizing: border-box;
+              border: none;
+              text-align: start;
+              display: flex;
+              align-items: center;
+              cursor: pointer;
+              box-shadow: 0 0 .25cqw .0005cqw #0008;
+              font-weight: bold;
+
+              &:hover {
+                filter: brightness(1.03);
+              }
+
+              &:focus {
+                outline: 2px solid var(--color-accent);
+                color: var(--color-accent);
+              }
+
+              & > img {
+                @include size(1cqw);
+                margin-right: min(.5cqw, .6rem);
+              }
+            }
           }
         }
 

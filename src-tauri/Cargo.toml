@@ -36,7 +36,6 @@ r2d2 = "0.8.10"
 r2d2_sqlite = "0.32.0"
 thiserror = "2.0.18"
 lofty = "0.22.4"
-sha2 = "0.10.9"
 tokio = { version = "1.49.0", features = ["full"] }
 num_cpus = "1.17.0"
 fast_image_resize = { version = "6.0.0", features = ["image", "rayon"] }
@@ -44,3 +43,4 @@ strum = { version = "0.27.2", features = ["derive"] }
 notify = "8.2.0"
 notify-debouncer-full = "0.7.0"
 ahash = "0.8.12"
+xxhash-rust = { version = "0.8.15", features = ["xxh3"] }

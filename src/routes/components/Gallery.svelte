@@ -1,13 +1,13 @@
 <script lang="ts">
     import "../../global.scss"
-    import type {MediaFile, Settings, SortOption} from "../../constants/types"
+    import type {FileFilter, MediaFile, Settings, SortOption} from "../../constants/types"
     import MediaCard from "./MediaCard.svelte"
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
     import {onMount} from 'svelte'
     import * as CMD from "../../utilities/commands"
-    import {galleryState, view} from "../../stores/general.svelte";
-    import {createDebounce, makeBlobURL} from "../../utilities/util";
-    import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery";
+    import {galleryState, filterToggle, view, convertIntoFilter} from "../../stores/general.svelte"
+    import {createDebounce, makeBlobURL} from "../../utilities/util"
+    import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery"
 
     //Logic
     let mediaFileDataArr: MediaFile[] = $state([])
@@ -20,6 +20,7 @@
     let dropdownOpen = $state(false)
     let menuPosition = $state({top: 0, left: 0, width: 0})
     let thumbnailUrls: Record<string, string> = $state({})
+    let isFiltered: boolean = $state(false)
 
     //HTML References
     let galleryDiv: HTMLDivElement | undefined = $state()
@@ -65,13 +66,16 @@
     const debouncedResize = createDebounce(handleResize, LAYOUT.DEBOUNCE_MS)
     const debouncedPageNav = createDebounce((action: () => void) => action(), 100)
 
-    const getMediaFiles = async (page: number, size: number, sort: SortOption) => {
-        mediaFileDataArr = await CMD.getPage(page, size, sort)
+    const getMediaFiles = async (page: number, size: number, sort: SortOption, filter: FileFilter) => {
+        mediaFileDataArr = await CMD.getPage(page, size, sort, filter)
     }
 
     const getTotalFilesData = async () => {
-        const result = await CMD.getAdditionalData()
-        if (result.success) totalFiles = result.data
+        const result = await CMD.getAdditionalData(galleryState.fileFilter)
+        if (result.success) {
+            totalFiles = result.data[0]
+            isFiltered = result.data[1]
+        }
     }
 
     const syncThumbnails = async () => {
@@ -173,13 +177,27 @@
         }
     }
 
+    const handleFilterKeydown = (e: KeyboardEvent) => {
+        switch (e.key) {
+            case 'Enter':
+                convertIntoFilter(galleryState.filterContent)
+                break
+            case 'Escape':
+                if (galleryState.filterContent.length === 0) {
+                    galleryState.filterExpanded = false;
+                    galleryDiv?.focus()
+                }
+                break
+        }
+    }
+
     onMount(async () => {
         view.setGallery()
         await loadInitialData()
     })
 
     $effect(() => {
-        getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption)
+        getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption, galleryState.fileFilter).then(() => getTotalFilesData())
     })
 
     $effect(() => {
@@ -268,7 +286,7 @@
             unlistenSync = await listen('sync-completed', async (event) => {
                 if (!mounted || !event.payload) return
                 await Promise.all([
-                    getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption),
+                    getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption, galleryState.fileFilter),
                     syncThumbnails(),
                     getTotalFilesData()
                 ])
@@ -303,8 +321,45 @@
 {#if settings}
     <div id="gallery" bind:this={galleryDiv}>
         <div id="gallery-settings">
-            <span class="file-count">All files ({totalFiles})</span>
-
+            <div id="gallery-settings-file">
+                <span class="file-count">{!isFiltered ? 'All files' : 'Filtered'}  ({totalFiles})</span>
+                <div class="file-filter" class:expanded={galleryState.filterExpanded}>
+                    <div class="type-filter">
+                        <button onclick={() => filterToggle('image')}>
+                            <img src="/assets/image{galleryState.fileFilter.image ? '-selected' : ''}.svg" alt="i"
+                                 class:selectedType={galleryState.fileFilter.image}>
+                        </button>
+                    </div>
+                    <div class="type-filter">
+                        <button onclick={() => filterToggle('video')}>
+                            <img src="/assets/video{galleryState.fileFilter.video ? '-selected' : ''}.svg" alt="v"
+                                 class:selectedType={galleryState.fileFilter.video}>
+                        </button>
+                    </div>
+                    <div class="type-filter">
+                        <button onclick={() => filterToggle('audio')}>
+                            <img src="/assets/audio{galleryState.fileFilter.audio ? '-selected' : ''}.svg" alt="a"
+                                 class:selectedType={galleryState.fileFilter.audio}>
+                        </button>
+                    </div>
+                    <div class="content-filter">
+                        <input type="search" autocomplete="off" bind:value={galleryState.filterContent}
+                               placeholder="Various filters..." onkeydown={handleFilterKeydown} spellcheck="false"
+                               oninput={(e) => { if (e.currentTarget.value === '') convertIntoFilter('')}}>
+                        <button onclick={() => convertIntoFilter(galleryState.filterContent)}>
+                            <img src="/assets/search.svg" alt="s">
+                        </button>
+                    </div>
+                    <button class="file-filter-arrow"
+                            onclick={() => galleryState.filterExpanded = !galleryState.filterExpanded}
+                            aria-label={galleryState.filterExpanded ? "Collapse filter" : "Expand filter"}
+                            aria-expanded={galleryState.filterExpanded}>
+                        <svg viewBox="10 7 5 10">
+                            <path d="M10 7l5 5-5 5V7z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
             <div class="dropdown" class:open={dropdownOpen} bind:this={dropdownRef}>
                 <button class="dropdown-trigger" class:open={dropdownOpen} bind:this={dropdownTriggerRef}
                         onclick={toggleDropdown} onkeydown={handleDropdownKeydown}>
@@ -323,7 +378,7 @@
 
         <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
              style:grid-template-rows="repeat({galleryState.rows}, 1fr)">
-            {#each mediaFileDataArr as mediaFile (mediaFile.hash)}
+            {#each mediaFileDataArr as mediaFile (mediaFile.path)}
                 <MediaCard {mediaFile} srcUrl={thumbnailUrls[mediaFile.hash]} {thumbnailsLoaded}/>
             {/each}
         </div>
@@ -354,7 +409,8 @@
             <button class="nav-btn" onclick={nextPage} disabled={galleryState.pageNum >= totalPages}>►</button>
 
             <label for="goto" class="goto-label">Go to</label>
-            <input name="goto" class="goto-input" type="number" min="1" max={totalPages} bind:value={goToPageInput}
+            <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
+                   bind:value={goToPageInput}
                    onkeydown={handleGoToKeydown} onblur={goToPage}>
         </div>
     </div>
@@ -381,36 +437,199 @@
 {/if}
 
 <style lang="scss">
+  @mixin size($width, $height: $width) {
+    width: $width;
+    height: $height;
+  }
+
+  @mixin flex($direction: row, $justify: flex-start, $align: stretch) {
+    display: flex;
+    flex-direction: $direction;
+    justify-content: $justify;
+    align-items: $align;
+  }
+
+  @mixin reset-button {
+    @include no-outline;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+
+  @mixin no-outline {
+    &:focus {
+      outline: none;
+    }
+  }
+
   #gallery {
+    @include size(auto);
+    @include flex(column, flex-start, center);
+    @include no-outline;
     container-type: inline-size;
     container-name: gallery;
     flex: 1;
     overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
 
     &-settings {
-      width: 100%;
-      height: 5.5cqh;
+      @include size(100%, 5.5vh);
+      @include flex(row, space-between, center);
       flex-shrink: 0;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
       padding: 0 1.5vw;
       box-sizing: border-box;
 
-      .file-count {
+      &-file {
+        @include size(auto, 5vh);
+        @include flex(row, flex-start, center);
         font-size: 1.1cqw;
-        font-weight: bold;
+
+        .file-count {
+          min-width: 7.75vw;
+          font-weight: bold;
+        }
+
+        .file-filter {
+          @include size(8.65vw, 2.1vw);
+          @include flex(row, flex-start, center);
+          max-width: 38.05vw;
+          margin-left: 1vw;
+          background: var(--color-sidebar);
+          padding-left: .875vw;
+          border-radius: 1.75vw;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+          box-sizing: border-box;
+          transition: width 0.5s ease-in-out;
+          overflow: hidden;
+
+          &.expanded {
+            width: 38.05vw;
+
+            .file-filter-arrow {
+              margin-right: .21875vw;
+
+              & > svg {
+                transform: rotate(180deg);
+              }
+            }
+
+            .content-filter {
+              opacity: 1;
+              padding-left: 0.5vw;
+              pointer-events: all;
+              transform: translateX(0);
+            }
+          }
+
+          .type-filter {
+            @include size(2.1vw);
+            @include flex(row, center, center);
+            position: relative;
+            box-sizing: border-box;
+            flex-shrink: 0;
+
+            & > button {
+              @include size(75%);
+              @include reset-button;
+              margin: 0 2px 0 0;
+
+              .selectedType {
+                filter: invert(.05);
+              }
+
+              & > img {
+                @include size(100%);
+                filter: invert(.2);
+              }
+            }
+
+            &:first-child > button {
+              margin-right: 0;
+            }
+
+            &::after,
+            &:first-child::before {
+              @include size(2px, 80%);
+              content: '';
+              position: absolute;
+              top: 50%;
+              transform: translateY(-50%);
+              background: #0002;
+            }
+
+            &::after {
+              right: 0;
+            }
+
+            &:first-child::before {
+              left: 0;
+            }
+          }
+
+          &-arrow {
+            @include size(1.275vw, 100%);
+            @include flex(row, center, center);
+            @include reset-button;
+            flex-shrink: 0;
+            margin-right: .875vw;
+
+            svg {
+              @include size(.65vw);
+              transition: transform 0.3s ease;
+            }
+          }
+
+          .content-filter {
+            @include size(auto, 100%);
+            @include flex(row, flex-start, center);
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            opacity: 0;
+            padding-left: 0;
+            transform: translateX(-10px);
+            transition: opacity 0.3s ease 0.1s,
+            transform 0.3s ease 0.1s,
+            padding-left 0.3s ease;
+            pointer-events: none;
+
+            input[type=search] {
+              @include size(100%);
+              min-width: 0;
+              background: transparent;
+              border: none;
+              outline: none;
+              margin: 0;
+              padding: 0;
+              font-family: inherit;
+              font-size: 0.9vw;
+              appearance: none;
+
+              &::placeholder {
+                opacity: 0.6;
+              }
+            }
+
+            & > button {
+              @include size(1.5vw);
+              @include flex(row, center, center);
+              @include reset-button;
+
+              & > img {
+                @include size(80%);
+                transform: scaleX(-1);
+              }
+            }
+          }
+        }
       }
 
       .dropdown {
+        @include size(7vw, auto);
         position: relative;
-        width: 7vw;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         border-radius: 1.75vw;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         transition: border-radius 0.2s ease;
 
         &.open {
@@ -419,11 +638,8 @@
         }
 
         &-trigger {
-          width: 100%;
-          height: 2.5vw;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
+          @include size(100%, 2.5vw);
+          @include flex(row, space-between, center);
           padding: 0 0.8vw;
           background: rgba(255, 255, 255, 0.95);
           border: 2px solid transparent;
@@ -431,7 +647,6 @@
           cursor: pointer;
           transition: all 0.2s ease;
           box-sizing: border-box;
-
 
           &:hover {
             background: #fff;
@@ -451,9 +666,7 @@
         }
 
         &-content {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
+          @include flex(column, flex-start, flex-start);
           flex: 1;
           overflow: hidden;
         }
@@ -475,51 +688,45 @@
         }
 
         &-arrow {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 1.2vw;
-          height: 1.2vw;
+          @include size(1.2vw);
+          @include flex(row, center, center);
           color: #666;
           margin-left: 0.3vw;
-          transition: transform 0.2s ease;
+          transition: transform 0.4s ease;
 
           &.rotated {
             transform: rotate(180deg);
           }
 
           svg {
-            width: 100%;
-            height: 100%;
+            @include size(100%);
           }
         }
       }
     }
 
     &-container {
+      @include size(100%, auto);
       display: grid;
       gap: 1vw;
       padding: 0 1vw 1vw;
-      width: 100%;
       flex: 1 0 auto;
       box-sizing: border-box;
     }
 
     &-page-controls {
-      width: 100%;
-      height: 5cqh;
+      @include size(100%, 5cqh);
+      @include flex(row, center, center);
       padding: 0;
       flex-shrink: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       gap: 0.5cqw;
       user-select: none;
 
       & > button {
-        height: 3.5cqh;
+        @include size(auto, 3.5cqh);
+        @include flex(row, center, center);
+        @include no-outline;
         min-width: 3.5cqh;
-        width: auto;
         padding: 0 0.5cqh;
         border: .2cqw solid transparent;
         background: #fff;
@@ -530,16 +737,9 @@
         font-weight: bold;
         cursor: pointer;
         transition: all 0.15s ease;
-        display: flex;
-        align-items: center;
-        justify-content: center;
 
         &:hover:not(:disabled) {
           border-color: var(--color-primary);
-        }
-
-        &:focus {
-          outline: none;
         }
 
         &.active {
@@ -549,6 +749,7 @@
 
         &:disabled {
           opacity: .45;
+          cursor: initial;
         }
       }
 
@@ -565,8 +766,7 @@
       }
 
       .goto-input {
-        width: 4cqh;
-        height: 3.5cqh;
+        @include size(4cqh, 3.5cqh);
         padding: 0 0.5rem;
         border: .15cqw solid rgba(255, 255, 255, 0.12);
         border-radius: 0.5cqh;
@@ -611,9 +811,7 @@
     box-sizing: border-box;
 
     .dropdown-option {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      @include flex(row, space-between, center);
       padding: 0.5vw 0.8vw;
       font-size: 0.8vw;
       font-weight: 500;
@@ -642,8 +840,7 @@
       }
 
       .check-icon {
-        width: 1vw;
-        height: 1vw;
+        @include size(1vw);
         color: var(--color-primary);
         margin-left: 0.5vw;
       }

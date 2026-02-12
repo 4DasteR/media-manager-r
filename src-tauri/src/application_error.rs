@@ -6,31 +6,82 @@ use std::sync::PoisonError;
 #[derive(thiserror::Error, Debug)]
 pub enum ApplicationError {
     #[error(transparent)]
-    DataSync(#[from] crate::data_sync::DataSyncError),
+    DataSync(crate::data_sync::DataSyncError),
 
     #[error(transparent)]
-    State(#[from] crate::app_state::StateError),
+    State(crate::app_state::StateError),
 
     #[error(transparent)]
-    Thumbnail(#[from] crate::thumbnail_gen::ThumbnailError),
+    Thumbnail(crate::thumbnail_gen::ThumbnailError),
 
     #[error(transparent)]
-    Config(#[from] crate::config_loader::ConfigError),
+    Config(crate::config_loader::ConfigError),
 
     #[error(transparent)]
-    Tag(#[from] crate::tags_operations::TagError),
+    Tag(crate::tags_operations::TagError),
 
     #[error(transparent)]
-    Io(#[from] io::Error),
+    Io(io::Error),
 
     #[error("{0}")]
     Poison(String),
 
     #[error(transparent)]
-    Tauri(#[from] tauri::Error),
+    Tauri(tauri::Error),
+
+    #[error(transparent)]
+    TokioJoin(tokio::task::JoinError),
 
     #[error("{0}")]
     Other(String),
+}
+
+impl From<crate::data_sync::DataSyncError> for ApplicationError {
+    fn from(err: crate::data_sync::DataSyncError) -> Self {
+        ApplicationError::DataSync(err)
+    }
+}
+
+impl From<crate::app_state::StateError> for ApplicationError {
+    fn from(err: crate::app_state::StateError) -> Self {
+        ApplicationError::State(err)
+    }
+}
+
+impl From<crate::thumbnail_gen::ThumbnailError> for ApplicationError {
+    fn from(err: crate::thumbnail_gen::ThumbnailError) -> Self {
+        ApplicationError::Thumbnail(err)
+    }
+}
+
+impl From<crate::config_loader::ConfigError> for ApplicationError {
+    fn from(err: crate::config_loader::ConfigError) -> Self {
+        ApplicationError::Config(err)
+    }
+}
+
+impl From<crate::tags_operations::TagError> for ApplicationError {
+    fn from(err: crate::tags_operations::TagError) -> Self {
+        ApplicationError::Tag(err)
+    }
+}
+
+impl From<io::Error> for ApplicationError {
+    fn from(err: io::Error) -> Self {
+        ApplicationError::Io(err)
+    }
+}
+
+impl From<tauri::Error> for ApplicationError {
+    fn from(err: tauri::Error) -> Self {
+        ApplicationError::Tauri(err)
+    }
+}
+
+impl From<tokio::task::JoinError> for ApplicationError {
+    fn from(err: tokio::task::JoinError) -> Self {
+        ApplicationError::TokioJoin(err)
+    }
 }
 
 impl<T> From<PoisonError<T>> for ApplicationError {
@@ -105,6 +156,11 @@ impl serde::Serialize for ApplicationError {
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
+            ApplicationError::TokioJoin(e) => ErrorResponse {
+                error_type: "Tokio Join".to_string(),
+                message: e.to_string(),
+                source: None,
+            },
             ApplicationError::Other(msg) => ErrorResponse {
                 error_type: "Other".to_string(),
                 message: msg.clone(),
@@ -115,5 +171,3 @@ impl serde::Serialize for ApplicationError {
         error_response.serialize(serializer)
     }
 }
-
-// pub type UResult<T> = Result<T, UniversalError>;

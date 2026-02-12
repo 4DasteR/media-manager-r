@@ -3,7 +3,12 @@
   margin: 0;
   overflow: hidden;
   font-family: Inter, serif;
+  box-sizing: border-box;
   color: var(--color-text);
+}
+
+*, *:before, *:after {
+  box-sizing: inherit;
 }
 
 :root {
@@ -11,6 +16,9 @@
   --color-primary: #e67e22;
   --color-primary-gradient: #882305;
   --color-secondary: #d35400;
+  --color-primary-hover: #d35400;
+  --color-primary-gradient-hover: #6a1d04;
+  --color-secondary-hover: #a84300;
   --color-background: #fef9e7;
   --color-accent: #e74c3c;
   --color-secondary-shadow: #d3540055;
@@ -18,6 +26,8 @@
   --color-sidebar-btn-selected-background-hover: #e74c3c22;
   --color-text: #34495e;
   --color-sidebar: #fff;
+  --color-gallery-tag: #e3e3e3;
+  --color-data-text: #666;
 }
 
 body {

@@ -49,7 +49,7 @@ export const formatResolution = (width: number, height: number): string => {
     return `${width}×${height}`;
 };
 
-export const formatPath = (path: string): { name: string; directory: string } => {
+export const formatPath = (path: string): { name: string; directory: string, extension: string } => {
     const normalized = path.replace(/\\/g, '/')
     const lastSlashIndex = normalized.lastIndexOf('/')
 
@@ -58,8 +58,9 @@ export const formatPath = (path: string): { name: string; directory: string } =>
 
     const lastDotIndex = fullName.lastIndexOf('.')
     const name = lastDotIndex > 0 ? fullName.slice(0, lastDotIndex) : fullName
+    const extension = fullName.slice(lastDotIndex + 1)
 
-    return {name, directory}
+    return {name, directory, extension}
 }
 
 export const formatSize = (bytes: number) => {
@@ -88,4 +89,7 @@ export const createDebounce = <T extends (...args: any[]) => void>(fn: T, delay:
     }
 
     return debounced
+}
+
+export const _ = (..._: any[]) => {
 }

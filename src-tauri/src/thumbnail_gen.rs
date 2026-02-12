@@ -2,7 +2,7 @@ use crate::data_sync::MediaType;
 use fast_image_resize::images::Image;
 use fast_image_resize::pixels::PixelType;
 use fast_image_resize::{
-    CpuExtensions, FilterType, ImageBufferError, ResizeAlg, ResizeError, ResizeOptions, Resizer,
+    FilterType, ImageBufferError, ResizeAlg, ResizeError, ResizeOptions, Resizer,
 };
 use ffmpeg_sidecar::paths::ffmpeg_path;
 use image::codecs::jpeg::JpegDecoder;
@@ -13,12 +13,11 @@ use lofty::file::TaggedFileExt;
 use lofty::probe::Probe;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelRefIterator;
-use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::fs;
 use std::fs::File;
 use std::io;
-use std::io::BufReader;
+use std::io::{BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -62,24 +61,8 @@ struct ResizeContext {
 
 impl ResizeContext {
     fn new() -> Self {
-        let mut resizer = Resizer::new();
-
-        #[cfg(target_arch = "x86_64")]
-        unsafe {
-            if std::arch::is_x86_feature_detected!("avx2") {
-                resizer.set_cpu_extensions(CpuExtensions::Avx2);
-            } else if std::arch::is_x86_feature_detected!("sse4.1") {
-                resizer.set_cpu_extensions(CpuExtensions::Sse4_1);
-            }
-        }
-
-        #[cfg(target_arch = "aarch64")]
-        unsafe {
-            resizer.set_cpu_extensions(CpuExtensions::Neon);
-        }
-
         Self {
-            resizer,
+            resizer: Resizer::new(),
             dst_buffer: Vec::with_capacity((MAX_WIDTH * MAX_HEIGHT * 4) as usize),
         }
     }
@@ -97,12 +80,6 @@ const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
-
-pub fn sha256(input: &str) -> String {
-    let mut hasher = Sha256::new();
-    Digest::update(&mut hasher, input.as_bytes());
-    format!("{:x}", hasher.finalize())
-}
 
 fn get_output_path(hash: &str, output_dir: &str) -> PathBuf {
     Path::new(output_dir).join(format!("{}.webp", hash))

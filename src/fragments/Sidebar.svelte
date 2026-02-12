@@ -1,30 +1,47 @@
 <script lang="ts">
     import '../global.scss'
-    import {galleryState, isHidden, view} from "../stores/general.svelte.js";
+    import {galleryState, isHidden, resetFilter, view} from "../stores/general.svelte.js";
 
-    const resetPage = () => galleryState.pageNum = 1
+    const resetPage = () => {
+        if (view.isGallery()) {
+            galleryState.pageNum = 1
+            resetFilter()
+        }
+    }
 </script>
 
 <div id="sidebar-wrapper" class:hidden={isHidden()}>
     <div id="sidebar">
         <nav>
             <a href="/" class="sidebar-btn" id="gallery-btn" class:selected={view.isGallery()} onclick={resetPage}>
-                <img src="/all.svg" alt="all"/>
+                <img src="/assets/sidebar/all.svg" alt="all"/>
             </a>
-            <a class="sidebar-btn" id="tags-btn" class:selected={view.isTags()}>
-                <img src="/tags.svg" alt="tag"/>
+            <a href="/tags" class="sidebar-btn" id="tags-btn" class:selected={view.isTags()}>
+                <img src="/assets/sidebar/tags.svg" alt="tag"/>
+            </a>
+            <a class="sidebar-btn" id="containers-btn" class:selected={view.isContainers()}>
+                <img src="/assets/sidebar/containers.svg" alt="container"/>
             </a>
             <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings()}>
-                <img src="/settings.svg" alt="set"/>
+                <img src="/assets/sidebar/settings.svg" alt="set"/>
             </a>
         </nav>
     </div>
 </div>
 
 <style lang="scss">
+  @mixin size($width, $height: $width) {
+    width: $width;
+    height: $height;
+  }
+
+  @mixin size-important($width, $height: $width) {
+    width: $width !important;
+    height: $height !important;
+  }
+
   #sidebar-wrapper {
-    width: min(3.4vw, 4rem);
-    height: 100%;
+    @include size(min(3.4vw, 4rem), 100%);
     flex-shrink: 0;
     overflow: hidden;
     transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1),
@@ -43,11 +60,9 @@
     }
 
     #sidebar {
-      width: 100%;
-      height: 100%;
+      @include size(100%);
       transform: translateX(0);
       transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-
       $hoverFilter: brightness(0) invert(0.87);
 
       @keyframes rotate {
@@ -63,15 +78,13 @@
         position: relative;
         display: flex;
         flex-direction: column;
-        width: 100%;
-        height: 100%;
+        @include size(100%);
         background: var(--color-sidebar);
 
         .sidebar-btn {
           display: flex;
           justify-content: center;
-          width: min(3.4vw, 4rem);
-          height: min(3.4vw, 4rem);
+          @include size(min(3.4vw, 4rem));
           position: relative;
           cursor: pointer;
           background: transparent;
@@ -92,8 +105,7 @@
 
           img {
             margin: auto;
-            width: min(2.25vw, 2.65rem);
-            height: min(2.25vw, 2.65rem);
+            @include size(min(2.25vw, 2.65rem));
             filter: blur(.3px);
             opacity: 1;
             transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -106,9 +118,12 @@
         }
 
         #tags-btn > img {
-          width: min(2.75vw, 3.24rem) !important;
-          height: min(2.75vw, 3.24rem) !important;
+          @include size-important(min(2.75vw, 3.24rem));
           transform: translate(min(0.05vw, 0.06rem), 0);
+        }
+
+        #containers-btn > img {
+          @include size-important(min(2.15vw, 2.53rem));
         }
 
         #settings-btn {

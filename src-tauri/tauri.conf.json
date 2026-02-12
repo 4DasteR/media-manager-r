@@ -14,7 +14,9 @@
       {
         "title": "Media Manager R",
         "width": 1440,
-        "height": 810
+        "height": 810,
+        "minWidth": 1280,
+        "minHeight": 720
       }
     ],
     "security": {

@@ -1,14 +1,14 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::config_loader::Settings;
+use crate::data_operations::move_files;
 use crate::data_sync;
-use crate::data_sync::move_files;
 use crate::thumbnail_gen::THUMBNAIL_PREFIX;
 use crate::util::get_dir_or_app_data;
 
 #[tauri::command]
 pub fn get_settings(state: tauri::State<AppState>) -> Result<Settings, ApplicationError> {
-    Ok(state.settings.lock()?.clone())
+    Ok(state.settings.read()?.clone())
 }
 
 #[tauri::command]
@@ -19,7 +19,7 @@ pub fn update_settings(
     thumbnails_dir: Option<String>,
 ) -> Result<bool, ApplicationError> {
     let (needs_rescan, needs_thumbnail_move, old_thumbnails_dir) = {
-        let mut settings = state.settings.lock()?;
+        let mut settings = state.settings.write()?;
 
         let directories_changed = settings.directories != directories;
         let thumbnails_dir_changed = settings.thumbnails_dir != thumbnails_dir;
@@ -74,9 +74,9 @@ pub fn update_settings(
         let settings_arc = state.settings.clone();
         tauri::async_runtime::spawn_blocking(move || {
             match move_files(&old_thumbnails_dir_str, &new_thumbnails_dir) {
-                Ok(true) => {}
-                Ok(false) | Err(_) => {
-                    if let Ok(mut settings) = settings_arc.lock() {
+                Ok(()) => {}
+                Err(_) => {
+                    if let Ok(mut settings) = settings_arc.write() {
                         settings.thumbnails_dir = old_thumbnails_dir;
                         let _ = settings.save();
                     }

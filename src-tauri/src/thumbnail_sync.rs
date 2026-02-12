@@ -14,9 +14,8 @@ static THUMBNAIL_POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
 
 fn get_thumbnail_pool() -> &'static rayon::ThreadPool {
     THUMBNAIL_POOL.get_or_init(|| {
-        let num_cpus = get_cpus().saturating_sub(1).max(1);
         rayon::ThreadPoolBuilder::new()
-            .num_threads(num_cpus)
+            .num_threads(get_cpus())
             .build()
             .expect("Failed to create thumbnail thread pool")
     })
@@ -96,10 +95,8 @@ pub async fn sync(
 
         let _ = app_handle_clone.emit("thumbnail-generation", "finish");
 
-        println!(
-            "Thumbnail generation batch completed in {:.2?}",
-            start_time.elapsed()
-        );
+        let elapsed = start_time.elapsed();
+        println!("Thumbnail generation batch completed in {:.2?}", elapsed);
     })
     .await?;
 

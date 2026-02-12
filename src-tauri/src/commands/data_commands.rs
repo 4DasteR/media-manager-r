@@ -1,12 +1,14 @@
-use crate::app_state::{AppState, SortOption};
+use crate::app_state::{AppState, FileFilter, SortOption};
 use crate::application_error::ApplicationError;
-use crate::data_sync;
 use crate::data_sync::FileMetadataWithTags;
 use crate::tags_operations;
+use crate::tags_operations::Tag;
+use crate::{data_operations, data_sync};
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_IPC_FILE_SIZE: u64 = 10 * 1024 * 1024;
@@ -17,9 +19,10 @@ pub fn get_page(
     page_num: u64,
     page_size: u64,
     sort_option: SortOption,
+    file_filter: FileFilter,
 ) -> Vec<FileMetadataWithTags> {
     state
-        .get_page(page_num, page_size, sort_option)
+        .get_page(page_num, page_size, sort_option, file_filter)
         .unwrap_or_default()
 }
 
@@ -34,34 +37,47 @@ pub fn get_file(
 
 #[tauri::command]
 pub async fn read_image_file(path: String) -> Result<Vec<u8>, ApplicationError> {
-    let target = Path::new(&path);
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = Path::new(&path);
 
-    if !target.exists() {
-        return Err("File not found".into());
-    }
+        if !target.exists() {
+            return Err("File not found".into());
+        }
 
-    let metadata = fs::metadata(target)?;
+        let metadata = fs::metadata(target)?;
 
-    if metadata.len() > MAX_IPC_FILE_SIZE {
-        return Err(format!("Image too large ({} MB)", metadata.len() / 1024 / 1024).into());
-    }
+        if metadata.len() > MAX_IPC_FILE_SIZE {
+            return Err(format!("Image too large ({} MB)", metadata.len() / 1024 / 1024).into());
+        }
 
-    Ok(fs::read(target)?)
+        Ok(fs::read(target)?)
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn get_tags(state: tauri::State<AppState>) -> Vec<String> {
+pub fn get_tags(state: tauri::State<AppState>) -> Vec<Tag> {
     state.get_tags().unwrap_or_default()
 }
 
 #[tauri::command]
-pub fn add_tags(state: tauri::State<AppState>, tags: Vec<String>) -> Result<(), ApplicationError> {
+pub fn get_tags_like(state: tauri::State<AppState>, like: String) -> Vec<Tag> {
+    state.get_tags_like_limit(&like, 10).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_tags_with_count(state: tauri::State<AppState>) -> HashMap<String, u64> {
+    state.get_tags_with_count().unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn add_tag(state: tauri::State<AppState>, tag: String) -> Result<(), ApplicationError> {
     let pool = state.pool.clone();
     let mut conn = match pool.get() {
         Ok(conn) => conn,
         Err(e) => return Err(ApplicationError::Other(e.to_string())),
     };
-    tags_operations::insert_tags_into_db(&mut conn, &tags)?;
+    tags_operations::insert_tag_into_db(&mut conn, tag)?;
     Ok(())
 }
 
@@ -77,16 +93,85 @@ pub fn delete_tag(state: tauri::State<AppState>, tag: String) -> Result<(), Appl
 }
 
 #[tauri::command]
-pub fn get_additional_data(state: tauri::State<AppState>) -> Result<u64, ApplicationError> {
-    let total = state.get_files_total_count()?;
+pub fn add_tag_to_file(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    tag_id: u64,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    tags_operations::add_tag_to_file(&mut conn, file_id, tag_id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remove_tag_from_file(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    tag_id: u64,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    tags_operations::remove_tag_from_file(&mut conn, file_id, tag_id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn move_file(
+    app_handle: tauri::AppHandle,
+    old_path: String,
+    new_path: String,
+) -> Result<(), ApplicationError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app_handle.state::<AppState>();
+        data_operations::rename_or_move_file(&old_path, &new_path)?;
+
+        let pool = state.pool.clone();
+        let mut conn = pool.get().map_err(|e| e.to_string())?;
+
+        data_operations::update_file_path_in_db(&mut conn, &old_path, &new_path)?;
+
+        Ok(())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn delete_file(
+    app_handle: tauri::AppHandle,
+    path: String,
+) -> Result<(), ApplicationError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app_handle.state::<AppState>();
+        fs::remove_file(&path)?;
+
+        let pool = state.pool.clone();
+        let mut conn = pool.get().map_err(|e| e.to_string())?;
+
+        data_operations::delete_file_in_db(&mut conn, &path)?;
+
+        Ok(())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub fn get_additional_data(
+    state: tauri::State<AppState>,
+    file_filter: FileFilter,
+) -> Result<(u64, bool), ApplicationError> {
+    let total = state.get_files_total_count(file_filter)?;
     Ok(total)
 }
 
 #[tauri::command]
-pub fn start_sync(
-    state: tauri::State<AppState>,
-    app_handle: tauri::AppHandle,
-) -> Result<(), ApplicationError> {
+pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> {
     if DATA_SYNC_FLAG
         .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
         .is_err()
@@ -94,8 +179,9 @@ pub fn start_sync(
         return Ok(());
     }
 
+    let state = app_handle.state::<AppState>();
     let pool = state.pool.clone();
-    let settings_dirs = state.settings.lock()?.directories.clone();
+    let settings_dirs = state.settings.read()?.directories.clone();
 
     tauri::async_runtime::spawn_blocking(move || {
         let mut conn = match pool.get() {

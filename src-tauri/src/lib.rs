@@ -2,6 +2,7 @@ mod app_state;
 mod application_error;
 mod commands;
 mod config_loader;
+mod data_operations;
 mod data_sync;
 mod file_watcher;
 mod tags_operations;
@@ -16,7 +17,7 @@ use crate::commands::thumbnail_commands::*;
 use crate::config_loader::Settings;
 use crate::file_watcher::FileWatcherManager;
 use ffmpeg_sidecar::download::auto_download;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,7 +30,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
-            settings: Arc::new(Mutex::new(settings)),
+            settings: Arc::new(RwLock::new(settings)),
             file_watcher: Mutex::new(FileWatcherManager::new()),
             pool: pool.clone(),
         })
@@ -39,7 +40,7 @@ pub fn run() {
 
             let directories = state
                 .settings
-                .lock()
+                .read()
                 .expect("Failed to lock settings")
                 .directories
                 .clone();
@@ -55,6 +56,12 @@ pub fn run() {
                 }
             }
 
+            if let Ok(mut conn) = state.pool.clone().get() {
+                if let Err(e) = tags_operations::seed(&mut conn) {
+                    eprintln!("Failed to seed tags: {}", e);
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -65,7 +72,9 @@ pub fn run() {
             sync_thumbnails,
             thumbnail_exists,
             get_tags,
-            add_tags,
+            get_tags_like,
+            get_tags_with_count,
+            add_tag,
             delete_tag,
             get_additional_data,
             get_file,
@@ -73,6 +82,10 @@ pub fn run() {
             read_thumbnail,
             read_thumbnails,
             read_image_file,
+            add_tag_to_file,
+            remove_tag_from_file,
+            move_file,
+            delete_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

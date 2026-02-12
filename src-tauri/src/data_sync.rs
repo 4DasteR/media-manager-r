@@ -1,19 +1,25 @@
 use crate::app_state::DbPool;
-use crate::thumbnail_gen::sha256;
 use crate::util::get_cpus;
+use ahash::{AHashMap, AHashSet};
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
+use lofty::prelude::AudioFile;
+use lofty::probe::Probe;
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rayon::prelude::*;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 use rusqlite::{params, params_from_iter, Connection, Transaction};
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::hash::Hasher;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::Command;
 use std::str::FromStr;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
 use strum::{AsRefStr, EnumString};
 
@@ -32,13 +38,16 @@ pub enum DataSyncError {
     SerdeJson(#[from] serde_json::Error),
 
     #[error(transparent)]
+    Lofty(#[from] lofty::error::LoftyError),
+
+    #[error(transparent)]
     Io(#[from] io::Error),
 
     #[error("{0}")]
     Other(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum MediaType {
@@ -61,7 +70,7 @@ impl ToSql for MediaType {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Serialize)]
 pub struct FileMetadata {
     pub path: String,
     pub hash: String,
@@ -76,7 +85,7 @@ pub struct FileMetadata {
     pub modified_at: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Serialize)]
 pub struct FileMetadataWithTags {
     pub file_id: u64,
     #[serde(flatten)]
@@ -84,30 +93,69 @@ pub struct FileMetadataWithTags {
     pub tags: Vec<String>,
 }
 
-#[derive(Debug)]
 struct DbFilePiece {
     modified_at: u64,
     size: u64,
 }
 
-const DB_PATH: &'static str = "data/data.db";
+struct ScannedFile {
+    path: String,
+    mime_type: String,
+    size: u64,
+    created_at: u64,
+    modified_at: u64,
+}
+
+struct HashContext {
+    hasher: xxhash_rust::xxh3::Xxh3,
+    buffer: Vec<u8>,
+}
+
+impl HashContext {
+    fn new() -> Self {
+        Self {
+            hasher: xxhash_rust::xxh3::Xxh3::new(),
+            buffer: vec![0u8; (HASH_HEAD_SIZE + HASH_TAIL_SIZE) as usize],
+        }
+    }
+}
+
+thread_local! {
+    static HASH_CTX: RefCell<HashContext> = RefCell::new(HashContext::new());
+}
+
+const DB_PATH: &str = "data/data.db";
+const HASH_HEAD_SIZE: u64 = 1024 * 1024;
+const HASH_TAIL_SIZE: u64 = 64 * 1024;
 
 pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
-    fs::create_dir_all(Path::new(DB_PATH).parent().unwrap())?;
+    if let Some(parent) = Path::new(DB_PATH).parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
+    }
 
-    let manager = SqliteConnectionManager::file(DB_PATH);
+    let manager = SqliteConnectionManager::file(DB_PATH).with_init(|conn| {
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+                 PRAGMA synchronous = NORMAL;
+                 PRAGMA temp_store = MEMORY;
+                 PRAGMA cache_size = -64000;
+                 PRAGMA foreign_keys = ON;
+                 PRAGMA mmap_size = 30000000000;",
+        )
+    });
+
     let pool = Pool::builder().max_size(max_size).build(manager)?;
-
     let conn = pool.get()?;
 
-    conn.pragma_update(None, "journal_mode", "WAL")?;
-    conn.pragma_update(None, "foreign_keys", "ON")?;
-
     conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS files (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+        "BEGIN;
+            CREATE TABLE IF NOT EXISTS files (
+            id INTEGER PRIMARY KEY,
             path TEXT UNIQUE NOT NULL,
-            hash TEXT UNIQUE NOT NULL,
+            hash TEXT NOT NULL,
             media_type TEXT NOT NULL,
             mime_type TEXT NOT NULL,
             size INTEGER NOT NULL,
@@ -119,7 +167,7 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
             modified_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS tags (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id INTEGER PRIMARY KEY,
             name TEXT UNIQUE NOT NULL
         );
         CREATE TABLE IF NOT EXISTS files_tags (
@@ -129,15 +177,18 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
             FOREIGN KEY (file_id) REFERENCES files (id) ON UPDATE CASCADE ON DELETE CASCADE,
             FOREIGN KEY (tag_id) REFERENCES tags (id) ON UPDATE CASCADE ON DELETE CASCADE
         );
+        CREATE INDEX IF NOT EXISTS idx_file_hash ON files (hash);
         CREATE INDEX IF NOT EXISTS idx_file_modified_at ON files (modified_at);
         CREATE INDEX IF NOT EXISTS idx_file_size ON files (size);
-        ",
+        COMMIT;",
     )?;
 
     Ok(pool)
 }
 
-fn load_metadata_from_db(conn: &Connection) -> Result<HashMap<String, DbFilePiece>, DataSyncError> {
+fn load_metadata_from_db(
+    conn: &Connection,
+) -> Result<AHashMap<String, DbFilePiece>, DataSyncError> {
     let mut stmt = conn.prepare("SELECT path, modified_at, size FROM files")?;
     let db_files = stmt
         .query_map([], |row| {
@@ -160,44 +211,50 @@ pub fn sync_database_with_filesystem(
     dirs: &[String],
 ) -> Result<(), DataSyncError> {
     let db_files_map = load_metadata_from_db(conn)?;
-    let db_paths: HashSet<String> = db_files_map.keys().cloned().collect();
+    let db_paths: AHashSet<String> = db_files_map.keys().cloned().collect();
 
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
-    let all_files: HashSet<String> = dirs
-        .par_iter()
-        .flat_map(|dir| read_dir(dir))
-        .filter(|path| is_multimedia_file(path))
+    let mut all_paths: Vec<String> = dirs.par_iter().flat_map(|dir| read_dir(dir)).collect();
+    all_paths.sort();
+
+    let scanned_files: HashMap<String, ScannedFile, ahash::RandomState> = all_paths
+        .into_par_iter()
+        .filter_map(|path| scan_multimedia_file(path))
+        .map(|scanned| (scanned.path.clone(), scanned))
         .collect();
 
-    for path in &all_files {
+    for (path, scanned) in &scanned_files {
         match db_files_map.get(path) {
-            None => to_insert.push(path.clone()),
+            None => to_insert.push(scanned),
             Some(db_file) => {
-                if let Ok(metadata) = fs::metadata(path) {
-                    let modified = get_timestamp_in_secs(metadata.modified());
-                    if db_file.size != metadata.len() || db_file.modified_at != modified {
-                        to_update.push(path.clone());
-                    }
+                if db_file.size != scanned.size || db_file.modified_at != scanned.modified_at {
+                    to_update.push(scanned);
                 }
             }
         }
     }
 
-    let to_delete: Vec<String> = db_paths.difference(&all_files).cloned().collect();
+    let to_delete: Vec<String> = db_paths
+        .par_iter()
+        .filter(|p| !scanned_files.contains_key(*p))
+        .cloned()
+        .collect();
 
     let tx = conn.transaction()?;
 
     if !to_insert.is_empty() {
-        let new_metadata = into_file_metadata(&to_insert).unwrap_or_default();
+        to_insert.sort_by(|a, b| a.path.cmp(&b.path));
+        let new_metadata = into_file_metadata(&to_insert);
         if !new_metadata.is_empty() {
             insert_to_db(&tx, &new_metadata)?;
         }
     }
 
     if !to_update.is_empty() {
-        let changed_metadata = into_file_metadata(&to_update).unwrap_or_default();
+        to_update.sort_by(|a, b| a.path.cmp(&b.path));
+        let changed_metadata = into_file_metadata(&to_update);
         if !changed_metadata.is_empty() {
             update_in_db(&tx, &changed_metadata)?;
         }
@@ -211,31 +268,40 @@ pub fn sync_database_with_filesystem(
     Ok(())
 }
 
-fn into_file_metadata(dirs: &[String]) -> Result<Vec<FileMetadata>, DataSyncError> {
-    dirs.par_iter().map(|path| get_metadata(path)).collect()
+fn into_file_metadata(scanned_files: &[&ScannedFile]) -> Vec<FileMetadata> {
+    scanned_files
+        .par_iter()
+        .filter_map(|scanned| get_metadata(scanned).ok())
+        .collect()
 }
 
 fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
-    let mut stmt = tx.prepare_cached(
-        "INSERT INTO files
-        (path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    )?;
+    for chunk in files.chunks(90) {
+        let values_placeholders = vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(",");
 
-    for file in files {
-        stmt.execute(params![
-            file.path,
-            file.hash,
-            file.media_type,
-            file.mime_type,
-            file.size,
-            file.extension,
-            file.width,
-            file.height,
-            file.duration,
-            file.created_at,
-            file.modified_at,
-        ])?;
+        let sql = format!(
+            "INSERT INTO files
+            (path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
+            VALUES {}",
+            values_placeholders
+        );
+
+        let mut params = Vec::with_capacity(chunk.len() * 11);
+        for file in chunk {
+            params.push(&file.path as &dyn ToSql);
+            params.push(&file.hash as &dyn ToSql);
+            params.push(&file.media_type as &dyn ToSql);
+            params.push(&file.mime_type as &dyn ToSql);
+            params.push(&file.size as &dyn ToSql);
+            params.push(&file.extension as &dyn ToSql);
+            params.push(&file.width as &dyn ToSql);
+            params.push(&file.height as &dyn ToSql);
+            params.push(&file.duration as &dyn ToSql);
+            params.push(&file.created_at as &dyn ToSql);
+            params.push(&file.modified_at as &dyn ToSql);
+        }
+
+        tx.execute(&sql, &params[..])?;
     }
     Ok(())
 }
@@ -248,9 +314,8 @@ fn update_in_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
          WHERE path = ?",
     )?;
     for file in files {
-        let hash = sha256(format!("{}{}", file.path, file.modified_at).as_str());
         stmt.execute(params![
-            hash,
+            file.hash,
             file.media_type,
             file.mime_type,
             file.size,
@@ -268,44 +333,37 @@ fn update_in_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
 
 fn delete_from_db(tx: &Transaction, paths: &[String]) -> Result<(), DataSyncError> {
     for chunk in paths.chunks(500) {
-        let placeholders = chunk.par_iter().map(|_| "?").collect::<Vec<_>>().join(", ");
-        let stmt = format!("DELETE FROM files WHERE path IN ({})", placeholders);
+        let sql = format!(
+            "DELETE FROM files WHERE path IN ({})",
+            vec!["?"; chunk.len()].join(",")
+        );
 
-        let params = params_from_iter(chunk.iter());
-        tx.execute(&stmt, params)?;
+        tx.execute(&sql, params_from_iter(chunk))?;
     }
     Ok(())
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 struct FfprobeOutput {
     streams: Vec<FfprobeStream>,
     format: FfprobeFormat,
 }
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 struct FfprobeStream {
     codec_type: Option<String>,
     width: Option<i64>,
     height: Option<i64>,
 }
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 struct FfprobeFormat {
     duration: Option<String>,
 }
 
-fn get_metadata(path: &str) -> Result<FileMetadata, DataSyncError> {
-    let metadata = fs::metadata(path)?;
-    let kind = match infer::get_from_path(path) {
-        Ok(Some(k)) => k,
-        _ => {
-            return Err(DataSyncError::Other(format!(
-                "File type not identified for {}",
-                path
-            )))
-        }
-    };
-    let mime_type = kind.mime_type().to_string();
-    let media_type = match mime_type.split('/').next().unwrap_or("unknown") {
+fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
+    let mut file = File::open(&scanned.path)?;
+    let hash = compute_content_hash(&mut file, scanned.size)?;
+
+    let media_type = match scanned.mime_type.split('/').next().unwrap_or("") {
         "image" => MediaType::Image,
         "video" => MediaType::Video,
         "audio" => MediaType::Audio,
@@ -313,32 +371,30 @@ fn get_metadata(path: &str) -> Result<FileMetadata, DataSyncError> {
     };
 
     let (width, height, duration) = match media_type {
-        MediaType::Image => extract_image_metadata(path)?,
-        MediaType::Video | MediaType::Audio => extract_av_metadata(path, &media_type)?,
+        MediaType::Image => extract_image_metadata(&scanned.path)?,
+        MediaType::Audio => extract_audio_metadata(&scanned.path)?,
+        MediaType::Video => extract_video_metadata(&scanned.path)?,
         MediaType::Unknown => (None, None, None),
     };
 
-    let extension = Path::new(path)
+    let extension = Path::new(&scanned.path)
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or("")
         .to_lowercase();
 
-    let created_at = get_timestamp_in_secs(metadata.created());
-    let modified_at = get_timestamp_in_secs(metadata.modified());
-
     Ok(FileMetadata {
-        path: path.to_string(),
-        hash: sha256(format!("{}{}", path, modified_at).as_str()),
+        path: scanned.path.clone(),
+        hash,
         media_type,
-        mime_type,
-        size: metadata.len(),
+        mime_type: scanned.mime_type.clone(),
+        size: scanned.size,
         extension,
         width,
         height,
         duration,
-        created_at,
-        modified_at,
+        created_at: scanned.created_at,
+        modified_at: scanned.modified_at,
     })
 }
 
@@ -349,15 +405,19 @@ fn extract_image_metadata(
     Ok((Some(width as u64), Some(height as u64), None))
 }
 
-fn extract_av_metadata(
+fn extract_audio_metadata(
     path: &str,
-    media_type: &MediaType,
 ) -> Result<(Option<u64>, Option<u64>, Option<u64>), DataSyncError> {
-    match media_type {
-        MediaType::Video | MediaType::Audio => {}
-        _ => return Err(DataSyncError::Other("".to_string())),
-    }
+    let tagged_file = Probe::open(path)?.read()?;
+    let properties = tagged_file.properties();
+    let duration = properties.duration().as_secs();
 
+    Ok((None, None, Some(duration)))
+}
+
+fn extract_video_metadata(
+    path: &str,
+) -> Result<(Option<u64>, Option<u64>, Option<u64>), DataSyncError> {
     let output = Command::new(ffprobe_path())
         .args([
             "-v",
@@ -384,10 +444,7 @@ fn extract_av_metadata(
         .and_then(|d| d.parse::<f64>().ok())
         .map(|d| d.round() as u64);
 
-    let (width, height) = match media_type {
-        MediaType::Video => extract_video_dimensions(&ffprobe_metadata.streams),
-        _ => (None, None),
-    };
+    let (width, height) = extract_video_dimensions(&ffprobe_metadata.streams);
 
     Ok((width, height, duration))
 }
@@ -405,7 +462,7 @@ fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u
         .unwrap_or((None, None))
 }
 
-pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String> {
+pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomState> {
     read_dir(thumbnails_dir)
         .par_iter()
         .filter_map(|entry| {
@@ -422,14 +479,14 @@ pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String> {
         .collect()
 }
 
-fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
+pub fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
     time.ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
 
-fn read_dir(path: &str) -> Vec<String> {
+pub fn read_dir(path: &str) -> Vec<String> {
     WalkDir::new(path)
         .parallelism(jwalk::Parallelism::RayonNewPool(get_cpus()))
         .skip_hidden(true)
@@ -440,63 +497,51 @@ fn read_dir(path: &str) -> Vec<String> {
         .collect()
 }
 
-fn is_multimedia_file(path: &str) -> bool {
-    if let Ok(Some(kind)) = infer::get_from_path(path) {
-        return kind.mime_type().starts_with("image/")
-            || kind.mime_type().starts_with("video/")
-            || kind.mime_type().starts_with("audio/");
+fn scan_multimedia_file(path: String) -> Option<ScannedFile> {
+    let mut file = File::open(&path).ok()?;
+    let mut magic_buffer = [0u8; 262];
+    let bytes_read = file.read(&mut magic_buffer).ok()?;
+    let mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
+
+    if mime_type.starts_with("image/")
+        || mime_type.starts_with("video/")
+        || mime_type.starts_with("audio/")
+    {
+        let metadata = file.metadata().ok()?;
+
+        Some(ScannedFile {
+            path,
+            mime_type: mime_type.to_string(),
+            size: metadata.len(),
+            created_at: get_timestamp_in_secs(metadata.created()),
+            modified_at: get_timestamp_in_secs(metadata.modified()),
+        })
+    } else {
+        None
     }
-    false
 }
 
-pub fn move_files(from_path: &str, to_path: &str) -> Result<bool, DataSyncError> {
-    let from_dir = Path::new(from_path);
-    let to_dir = Path::new(to_path);
+fn compute_content_hash(file: &mut File, file_size: u64) -> Result<String, io::Error> {
+    HASH_CTX.with(|ctx| {
+        let mut ctx = ctx.borrow_mut();
+        let HashContext { hasher, buffer } = &mut *ctx;
 
-    if !from_dir.exists() || !from_dir.is_dir() {
-        return Err(DataSyncError::Other(
-            "From path either doesn't exist or is not a directory!".to_string(),
-        ));
-    }
+        hasher.reset();
+        hasher.write_u64(file_size);
+        file.seek(SeekFrom::Start(0))?;
 
-    fs::create_dir_all(&to_dir)?;
+        if file_size <= HASH_HEAD_SIZE + HASH_TAIL_SIZE {
+            file.read_exact(&mut buffer[..file_size as usize])?;
+            hasher.write(&buffer[..file_size as usize]);
+        } else {
+            file.read_exact(&mut buffer[..HASH_HEAD_SIZE as usize])?;
+            hasher.write(&buffer[..HASH_HEAD_SIZE as usize]);
 
-    let source_content = read_dir(from_path);
+            file.seek(SeekFrom::Start(file_size - HASH_TAIL_SIZE))?;
+            file.read_exact(&mut buffer[..HASH_TAIL_SIZE as usize])?;
+            hasher.write(&buffer[..HASH_TAIL_SIZE as usize]);
+        }
 
-    if source_content.is_empty() {
-        return Err(DataSyncError::Other(format!(
-            "Cannot move from {}, because it is empty!",
-            from_path
-        )));
-    }
-
-    let results = source_content
-        .par_iter()
-        .map(|file| {
-            let source_path = Path::new(file);
-            let relative_source_path = source_path.strip_prefix(from_path).unwrap_or(source_path);
-            let destination_path = to_dir.join(relative_source_path);
-
-            match fs::rename(&source_path, &destination_path) {
-                Ok(_) => true,
-                Err(e) => match e.kind() {
-                    io::ErrorKind::CrossesDevices => {
-                        match fs::copy(&source_path, &destination_path) {
-                            Ok(_) => match fs::remove_file(&source_path) {
-                                Ok(_) => true,
-                                Err(_) => {
-                                    let _ = fs::remove_file(&destination_path);
-                                    false
-                                }
-                            },
-                            Err(_) => false,
-                        }
-                    }
-                    _ => false,
-                },
-            }
-        })
-        .collect::<Vec<bool>>();
-
-    Ok(results.iter().all(|&result| result))
+        Ok(format!("{:032x}", hasher.digest128()))
+    })
 }
