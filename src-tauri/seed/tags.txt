@@ -1,0 +1,4810 @@
+# Hairstyle
+long hair
+short hair
+medium hair
+ponytail < tied hair
+side ponytail < ponytail
+low ponytail < ponytail
+high ponytail < ponytail
+twintails < tied hair
+low twintails < twintails
+braids
+single braid < braids
+twin braids < braids
+french braid < braids
+side braid < braids
+buns < tied hair
+double buns < buns
+side bun < buns
+messy hair
+straight hair
+wavy hair
+curly hair
+bob cut < short hair
+pixie cut < short hair
+hime cut
+bangs
+blunt bangs < bangs
+side-swept bangs < bangs
+parted bangs < bangs
+hair over one eye < bangs
+ahoge
+sidelocks
+drill hair < curly hair
+hair bun < buns
+updo < tied hair
+half updo < updo
+wet hair
+windswept hair
+hair down
+tied hair
+loose hair
+hair between eyes < bangs
+crossed bangs < bangs
+swept bangs < bangs
+hair intakes
+forehead
+asymmetrical hair
+antenna hair < ahoge
+ringlets < curly hair
+flipped hair
+shaved side
+undercut < shaved side
+cornrows < braids
+dreadlocks
+odango < buns
+topknot < tied hair
+chonmage < topknot
+very long hair < long hair
+absurdly long hair < very long hair
+shoulder-length hair < medium hair
+hair pulled back < tied hair
+hair slicked back < hair pulled back
+folded ponytail < ponytail
+split ponytail < ponytail
+braided ponytail < ponytail; braids
+braided bun < buns; braids
+twisted hair
+hair rings
+multi-tied hair < tied hair
+two side up < tied hair
+
+# Hair Color
+black hair
+brown hair
+blonde hair
+red hair
+orange hair
+pink hair
+blue hair
+purple hair
+white hair
+silver hair
+grey hair
+green hair
+multicolored hair
+gradient hair < multicolored hair
+streaked hair < multicolored hair
+highlighted hair < multicolored hair
+two-tone hair < multicolored hair
+light brown hair < brown hair
+dark brown hair < brown hair
+platinum blonde hair < blonde hair
+strawberry blonde hair < blonde hair
+light blue hair < blue hair
+dark blue hair < blue hair
+light purple hair < purple hair
+light pink hair < pink hair
+aqua hair
+teal hair
+lavender hair < purple hair
+magenta hair < pink hair
+mint hair < green hair
+copper hair < red hair
+
+# Eye Color
+blue eyes
+red eyes
+green eyes
+brown eyes
+purple eyes
+yellow eyes
+amber eyes
+gold eyes < yellow eyes
+grey eyes
+orange eyes
+pink eyes
+black eyes
+white eyes
+teal eyes
+heterochromia
+glowing eyes
+slit pupils
+bright eyes
+dull eyes
+aqua eyes
+violet eyes < purple eyes
+silver eyes < grey eyes
+multicolored eyes
+gradient eyes < multicolored eyes
+ringed eyes
+symbol-shaped pupils
+heart-shaped pupils < symbol-shaped pupils
+star-shaped pupils < symbol-shaped pupils
+cross-shaped pupils < symbol-shaped pupils
+diamond-shaped pupils < symbol-shaped pupils
+
+# Eye Accessories / Face Accessories
+glasses
+sunglasses < glasses
+round glasses < glasses
+half-rim glasses < glasses
+rimless glasses < glasses
+aviator sunglasses < sunglasses
+monocle
+eyepatch
+goggles
+goggles on head < goggles
+mask
+face mask < mask
+surgical mask < face mask
+gas mask < mask
+blindfold
+visor
+face paint
+makeup
+lipstick < makeup
+eyeliner < makeup
+freckles
+red-framed eyewear < glasses
+blue-framed eyewear < glasses
+black-framed eyewear < glasses
+white-framed eyewear < glasses
+under-rim glasses < glasses
+over-rim glasses < glasses
+tinted eyewear < glasses
+safety glasses < glasses
+opera mask < mask
+domino mask < mask
+fox mask < mask
+oni mask < mask
+hannya mask < mask
+kitsune mask < mask
+plague doctor mask < mask
+masquerade mask < mask
+cat mask < mask
+phantom mask < mask
+mouth mask < face mask
+face shield
+nose bandage
+bandage over nose < nose bandage
+cheek bandage
+
+# Tops
+hoodie
+sweater
+turtleneck sweater < sweater
+oversized sweater < sweater
+cardigan < sweater
+blouse
+shirt
+dress shirt < shirt
+t-shirt < shirt
+crop top
+tank top
+camisole
+jacket
+leather jacket < jacket
+denim jacket < jacket
+bomber jacket < jacket
+varsity jacket < jacket
+vinyl jacket < jacket; vinyl
+pvc jacket < jacket; pvc
+vinyl coat < coat; vinyl
+vinyl raincoat < raincoat; vinyl
+vinyl top < vinyl
+vinyl crop top < crop top; vinyl
+vinyl bustier < bustier; vinyl
+vinyl tube top < tube top; vinyl
+vinyl vest < vest; vinyl
+coat
+trench coat < coat
+overcoat < coat
+raincoat < coat
+blazer < jacket
+vest
+waistcoat < vest
+poncho
+cape
+tube top
+halter top
+off-shoulder top
+corset
+vinyl corset < corset; vinyl
+sports bra < bra
+polo shirt < shirt
+flannel shirt < shirt
+henley shirt < shirt
+cropped jacket < jacket
+bolero jacket < jacket
+track jacket < jacket
+windbreaker < jacket
+parka < coat
+puffer jacket < jacket
+fur coat < coat
+fur-trimmed coat < coat
+cloak < cape
+mantle < cape
+shrug
+wrap top
+bandeau
+bustier
+underbust corset < corset
+overbust corset < corset
+lace-up top
+see-through top
+mesh top < see-through top
+fishnet top < mesh top
+striped shirt < shirt
+sailor collar top
+ribbed sweater < sweater
+cable knit sweater < sweater
+v-neck sweater < sweater
+argyle sweater < sweater
+sleeveless sweater < sweater
+cropped sweater < sweater
+zip-up hoodie < hoodie
+pullover hoodie < hoodie
+letterman jacket < varsity jacket
+sukajan < jacket
+happi
+haori
+tabard
+surcoat
+doublet
+tunic
+
+# Bottoms
+skirt
+pleated skirt < skirt
+pencil skirt < skirt
+miniskirt < skirt
+long skirt < skirt
+a-line skirt < skirt
+flared skirt < skirt
+slit skirt < skirt
+layered skirt < skirt
+denim skirt < skirt
+vinyl skirt < skirt; vinyl
+pvc skirt < skirt; pvc
+vinyl miniskirt < miniskirt; vinyl
+vinyl pencil skirt < pencil skirt; vinyl
+vinyl pleated skirt < pleated skirt; vinyl
+vinyl shorts < shorts; vinyl
+vinyl pants < pants; vinyl
+vinyl trousers < pants; vinyl
+vinyl hot pants < hot pants; vinyl
+dress
+summer dress < dress
+sundress < summer dress
+cocktail dress < dress
+evening gown < dress
+wedding dress < dress
+maxi dress < dress
+strapless dress < dress
+shorts
+jean shorts < shorts
+cargo shorts < shorts
+athletic shorts < shorts
+jeans < pants
+skinny jeans < jeans
+wide-leg jeans < jeans
+pants
+cargo pants < pants
+dress pants < pants
+sweatpants < pants
+leggings < pants
+vinyl leggings < leggings; vinyl
+shiny leggings < leggings
+yoga pants < leggings
+overalls
+jumpsuit
+romper < jumpsuit
+high-waist skirt < skirt
+low-rise skirt < skirt
+micro skirt < miniskirt
+wrap skirt < skirt
+bubble skirt < skirt
+tutu < skirt
+frilly skirt < skirt
+plaid skirt < skirt
+checkered skirt < skirt
+suspender skirt < skirt
+pinafore dress < dress
+halter dress < dress
+backless dress < dress
+mermaid dress < dress
+ball gown < dress
+slip dress < dress
+shirt dress < dress
+wrap dress < dress
+lace dress < dress
+chiffon dress < dress
+satin dress < dress
+leather dress < dress; leather
+latex dress < dress; latex
+rubber dress < dress; rubber
+vinyl dress < dress; vinyl
+pvc dress < dress; pvc
+vinyl mini dress < vinyl dress; short dress
+tight dress < dress
+bodycon dress < tight dress
+short dress < dress
+knee-length dress < dress
+side-slit dress < slit skirt; dress
+high-slit dress < slit skirt; dress
+off-shoulder dress < dress
+one-shoulder dress < dress
+asymmetrical dress < dress
+tiered dress < dress
+empire waist dress < dress
+high-waist pants < pants
+low-rise pants < pants
+bell-bottoms < pants
+flared pants < pants
+tapered pants < pants
+harem pants < pants
+palazzo pants < pants
+capri pants < pants
+hot pants < shorts
+micro shorts < shorts
+bike shorts < shorts
+bloomers < shorts
+dolphin shorts < shorts
+running shorts < shorts
+skort < skirt; shorts
+culottes < pants
+hakama pants < pants
+sarong skirt < skirt
+peplum skirt < skirt
+godet skirt < skirt
+
+# Full Outfits / Costumes
+school uniform
+sailor uniform < school uniform
+serafuku < sailor uniform
+gakuran < school uniform
+gym uniform < school uniform
+buruma < gym uniform
+bloomers uniform < gym uniform
+office lady
+suit
+business suit < suit
+tuxedo < suit
+kimono
+furisode < kimono
+yukata < kimono
+hakama
+cheerleader
+nurse
+witch
+bunny suit
+bunny girl < bunny suit
+miko
+gothic lolita
+classic lolita
+sweet lolita
+wa lolita
+military lolita < gothic lolita
+punk lolita < gothic lolita
+china dress
+cheongsam < china dress
+qipao < china dress
+armor
+plate armor < armor
+leather armor < armor
+chainmail < armor
+military uniform
+police uniform
+firefighter
+pilot suit
+astronaut suit
+spacesuit < astronaut suit
+pirate
+maid
+french maid < maid
+maid apron < maid; apron
+vinyl apron < apron; vinyl
+butler
+chef uniform
+lab coat
+doctor
+priest
+nun
+shrine maiden < miko
+idol costume
+idol outfit < idol costume
+stage outfit
+magical girl
+mahou shoujo < magical girl
+ninja
+kunoichi < ninja
+samurai
+cowboy
+cowgirl < cowboy
+vampire costume
+angel costume
+demon costume
+elf costume
+fairy costume
+princess dress < dress
+queen outfit
+knight armor < armor
+monk robes
+clown outfit
+jester outfit
+santa costume
+santa dress < santa costume
+mrs claus < santa costume
+pajamas
+babydoll pajamas < pajamas
+bathrobe
+tracksuit
+wetsuit
+hazmat suit
+racing suit
+race queen
+race queen outfit < race queen
+flight suit
+plugsuit < bodysuit
+pilot suit
+bodysuit
+vinyl bodysuit < bodysuit; vinyl
+pvc bodysuit < bodysuit; pvc
+latex bodysuit < bodysuit; latex
+rubber bodysuit < bodysuit; rubber
+leather bodysuit < bodysuit; leather
+catsuit < bodysuit
+vinyl catsuit < catsuit; vinyl
+latex catsuit < catsuit; latex
+zentai < bodysuit
+morphsuit < zentai
+vinyl jumpsuit < jumpsuit; vinyl
+leotard
+competition leotard < leotard
+gymnastics leotard < leotard
+playboy bunny < bunny suit
+bunny costume < bunny suit
+cat costume
+nekomimi costume < cat costume
+dog costume
+kigurumi
+animal costume
+cow costume < animal costume
+cow print outfit
+cow bikini < bikini; cow print outfit
+succubus outfit < demon costume
+demoness outfit < demon costume
+fallen angel < angel costume
+dark angel < fallen angel
+valkyrie
+amazoness
+gladiator
+centurion < gladiator
+roman armor < armor
+greek armor < armor
+viking
+barbarian
+ranger outfit
+archer outfit
+rogue outfit
+thief outfit < rogue outfit
+assassin outfit < rogue outfit
+necromancer
+warlock
+sorcerer outfit
+wizard robe
+witch dress < witch
+witch outfit < witch
+dark magician
+white mage
+black mage
+red mage
+healer outfit
+bard outfit
+dancer outfit
+belly dancer < dancer outfit
+harem outfit
+odalisque < harem outfit
+slave outfit
+prisoner outfit
+convict < prisoner outfit
+straitjacket
+dominatrix
+mistress outfit < dominatrix
+bondage outfit
+pet play outfit
+maid bikini < maid; bikini
+naked apron < apron
+apron
+frilly apron < apron
+waitress
+bartender
+barista
+stewardess
+flight attendant < stewardess
+cabin attendant < stewardess
+train conductor
+bus guide
+tour guide
+receptionist
+secretary
+teacher
+student
+delinquent
+sukeban < delinquent
+yankee < delinquent
+gyaru
+kogal < gyaru
+ganguro < gyaru
+hime gyaru < gyaru
+meido < maid
+tennis uniform
+volleyball uniform
+basketball uniform
+baseball uniform
+soccer uniform
+swimming club
+track uniform
+kendo uniform
+judo uniform
+karate gi
+boxing outfit
+wrestling outfit
+figure skater
+ice skater outfit < figure skater
+ballet outfit
+ballerina < ballet outfit
+rhythmic gymnastics outfit
+archery outfit
+fencing outfit
+equestrian outfit
+golf outfit
+skiing outfit
+snowboarding outfit
+cycling outfit
+motorsport suit
+pit crew
+grid girl
+paddock girl < grid girl
+ring girl
+booth babe
+campaign girl
+elevator girl
+shrine attendant
+temple attendant
+festival outfit
+matsuri outfit < festival outfit
+tanabata outfit < festival outfit
+halloween costume
+christmas outfit
+valentine outfit
+easter outfit
+new year outfit
+bridal outfit
+wedding veil < bridal outfit
+bridesmaid dress
+flower girl dress
+prom dress
+debutante dress
+quinceanera dress
+dirndl
+lederhosen
+hanbok
+ao dai
+sari
+salwar kameez
+abaya
+hijab outfit
+thai dress
+balinese outfit
+hula outfit
+tribal outfit
+toga
+greek dress
+roman dress
+medieval dress
+renaissance dress
+victorian dress
+edwardian dress
+flapper dress
+pin-up outfit
+retro outfit
+disco outfit
+grunge outfit
+punk outfit
+cyberpunk outfit
+goth outfit
+visual kei
+pastel goth < goth outfit
+decora
+fairy kei
+mori girl
+natural kei
+otome fashion
+aristocrat fashion
+kodona
+ouji fashion
+dandy
+dapper outfit
+preppy outfit
+casual outfit
+formal outfit
+semi-formal < formal outfit
+smart casual < casual outfit
+streetwear
+athleisure
+activewear < athleisure
+sportswear < activewear
+workwear
+utilitarian outfit
+tactical outfit
+combat outfit
+battle outfit
+power armor < armor
+exoskeleton
+mech pilot suit
+bridge bunny outfit
+operator outfit
+command uniform
+starfleet uniform
+sci-fi uniform
+futuristic outfit
+post-apocalyptic outfit
+wasteland outfit < post-apocalyptic outfit
+scavenger outfit < post-apocalyptic outfit
+survivor outfit < post-apocalyptic outfit
+tribal warrior
+shaman outfit
+druid outfit
+paladin armor < armor
+crusader armor < paladin armor
+templar outfit
+holy knight < paladin armor
+dark knight
+death knight < dark knight
+blood knight < dark knight
+dragoon armor < armor
+lancer outfit
+berserker outfit
+monk outfit
+martial artist outfit
+wuxia outfit
+xianxia outfit
+cultivation outfit < xianxia outfit
+taoist robes
+buddhist robes
+ceremonial outfit
+ritual outfit
+sacrificial outfit
+coronation outfit
+throne outfit
+royal outfit
+imperial outfit < royal outfit
+noble outfit
+aristocratic outfit < noble outfit
+commoner outfit
+peasant outfit < commoner outfit
+villager outfit < commoner outfit
+merchant outfit
+artisan outfit
+blacksmith outfit < artisan outfit
+alchemist outfit
+herbalist outfit
+potion maker outfit < alchemist outfit
+fortune teller outfit
+oracle outfit < fortune teller outfit
+prophet outfit
+medium outfit
+exorcist outfit
+spirit hunter outfit
+monster hunter outfit
+demon slayer outfit
+vampire hunter outfit
+ghost hunter outfit
+magical researcher outfit
+academy uniform < school uniform
+magic school uniform < academy uniform
+adventurer outfit
+fantasy outfit
+isekai outfit < fantasy outfit
+heroine outfit
+villainess outfit
+ojou-sama outfit
+tsundere outfit
+kuudere outfit
+yandere outfit
+imouto outfit
+onee-san outfit
+senpai outfit
+kouhai outfit
+childhood friend outfit
+tomboy outfit
+reverse trap outfit
+trap outfit
+crossdressing
+maid cafe uniform < maid
+cosplay cafe uniform
+butler cafe uniform < butler
+idol school uniform < school uniform
+training outfit
+debut outfit
+concert outfit
+performance outfit
+encore outfit
+producer outfit
+manager outfit
+staff outfit
+roadie outfit
+groupie outfit
+fan outfit
+
+# Specific Outfit Attributes
+latex
+rubber
+leather
+vinyl
+pvc
+spandex
+lycra < spandex
+mesh
+fishnet < mesh
+see-through
+sheer < see-through
+transparent < see-through
+translucent < see-through
+vinyl clothes < vinyl
+pvc clothes < pvc
+shiny clothes
+wet look < shiny clothes
+reflective clothes < shiny clothes
+lace
+satin
+silk
+velvet
+chiffon
+organza
+tulle
+denim
+suede
+fur
+faux fur < fur
+feather trim
+frills
+ruffles < frills
+bows
+ribbons
+lace trim < lace
+embroidery
+beading
+sequins
+rhinestones
+studs
+spikes
+chains
+buckles
+zippers
+buttons
+snaps
+hooks
+straps
+belts
+sashes
+ties
+corset lacing
+criss-cross lacing < corset lacing
+side lacing < corset lacing
+front lacing < corset lacing
+back lacing < corset lacing
+keyhole
+cutout
+window < cutout
+open back < cutout
+open front < cutout
+open sides < cutout
+backless < open back
+sideless < open sides
+frontless < open front
+strapless
+sleeveless
+short sleeves
+long sleeves
+puffy sleeves
+bell sleeves
+kimono sleeves
+detachable sleeves
+arm warmers
+shoulder pads
+epaulettes
+pauldrons < shoulder pads
+collar
+mandarin collar < collar
+peter pan collar < collar
+sailor collar < collar
+ruffle collar < collar
+high collar < collar
+low collar < collar
+v-neck
+scoop neck
+boat neck
+square neck
+sweetheart neckline
+halterneck
+turtleneck
+mock neck < turtleneck
+cowl neck
+plunging neckline
+micro bikini armor < bikini armor
+battle bikini < bikini armor
+bikini armor < armor
+fantasy armor < armor
+ornamental armor < armor
+ceremonial armor < armor
+decorative armor < armor
+jeweled outfit
+gem-encrusted outfit < jeweled outfit
+gold-trimmed outfit
+silver-trimmed outfit
+white outfit
+black outfit
+red outfit
+blue outfit
+pink outfit
+purple outfit
+green outfit
+yellow outfit
+orange outfit
+brown outfit
+grey outfit
+multicolored outfit
+two-tone outfit < multicolored outfit
+gradient outfit < multicolored outfit
+patterned outfit
+striped outfit < patterned outfit
+plaid outfit < patterned outfit
+checkered outfit < patterned outfit
+polka dot outfit < patterned outfit
+floral print < patterned outfit
+animal print < patterned outfit
+leopard print < animal print
+tiger print < animal print
+zebra print < animal print
+camouflage < patterned outfit
+digital camouflage < camouflage
+skull print < patterned outfit
+star print < patterned outfit
+heart print < patterned outfit
+cross print < patterned outfit
+geometric pattern < patterned outfit
+abstract pattern < patterned outfit
+paisley < patterned outfit
+houndstooth < patterned outfit
+gingham < patterned outfit
+tartan < plaid outfit
+argyle < patterned outfit
+herringbone < patterned outfit
+chevron < patterned outfit
+damask < patterned outfit
+brocade < patterned outfit
+jacquard < patterned outfit
+
+# Swimwear
+swimsuit
+bikini < swimsuit
+vinyl swimsuit < swimsuit; vinyl
+vinyl bikini < bikini; vinyl
+string bikini < bikini
+sport bikini < bikini
+side-tie bikini < bikini
+micro bikini < bikini
+sling bikini < bikini
+thong bikini < bikini
+brazilian bikini < bikini
+halter bikini < bikini
+bandeau bikini < bikini
+triangle bikini < bikini
+high-waist bikini < bikini
+ruffle bikini < bikini
+frilly bikini < bikini
+lace bikini < bikini
+crochet bikini < bikini
+metallic bikini < bikini
+one-piece swimsuit < swimsuit
+school swimsuit < one-piece swimsuit
+old school swimsuit < school swimsuit
+new school swimsuit < school swimsuit
+competition swimsuit < one-piece swimsuit
+racing swimsuit < competition swimsuit
+high-leg swimsuit < one-piece swimsuit
+slingshot swimsuit < one-piece swimsuit
+monokini < swimsuit
+tankini < swimsuit
+trikini < swimsuit
+swim trunks
+board shorts < swim trunks
+swim briefs < swim trunks
+cover-up
+sarong
+beach wrap < cover-up
+swim skirt < swimsuit
+swim dress < swimsuit
+rash guard
+surf suit < rash guard
+diving suit
+
+# Underwear
+bra
+vinyl bra < bra; vinyl
+panties
+lingerie
+vinyl lingerie < lingerie; vinyl
+sports bra < bra
+boxers
+briefs
+bodysuit
+teddy < lingerie
+nightgown
+negligee < nightgown
+babydoll < lingerie
+slip
+strapless bra < bra
+push-up bra < bra
+bralette < bra
+bandeau bra < bra
+front-clasp bra < bra
+racerback bra < bra
+halter bra < bra
+underwire bra < bra
+wireless bra < bra
+sheer bra < bra
+lace bra < bra
+satin bra < bra
+silk bra < bra
+leather bra < bra; leather
+latex bra < bra; latex
+bikini panties < panties
+hipster panties < panties
+boyshorts < panties
+thong < panties
+g-string < thong
+t-back < thong
+high-leg panties < panties
+low-rise panties < panties
+high-waist panties < panties
+sheer panties < panties
+lace panties < panties
+satin panties < panties
+silk panties < panties
+cotton panties < panties
+ruffle panties < panties
+bow panties < panties
+ribbon panties < panties
+striped panties < panties
+polka dot panties < panties
+side-tie panties < panties
+crotchless panties < panties
+shimapan < striped panties
+white panties < panties
+black panties < panties
+pink panties < panties
+blue panties < panties
+red panties < panties
+purple panties < panties
+fundoshi
+sarashi
+chest wraps < sarashi
+breast wrap < chest wraps
+breastplate
+pasties
+nipple covers < pasties
+corset (underwear) < corset
+vinyl corset (underwear) < corset (underwear); vinyl
+waist cincher < corset
+girdle
+bustier (underwear) < bustier
+merry widow < lingerie
+chemise
+camisole (underwear) < camisole
+peignoir
+robe
+dressing gown < robe
+kimono robe < robe
+sleep mask
+nightcap
+
+# Legwear
+thighhighs
+white thighhighs < thighhighs
+black thighhighs < thighhighs
+red thighhighs < thighhighs
+blue thighhighs < thighhighs
+pink thighhighs < thighhighs
+purple thighhighs < thighhighs
+striped thighhighs < thighhighs
+lace thighhighs < thighhighs
+sheer thighhighs < thighhighs
+ribbed thighhighs < thighhighs
+latex thighhighs < thighhighs; latex
+vinyl thighhighs < thighhighs; vinyl
+pvc thighhighs < thighhighs; pvc
+shiny thighhighs < thighhighs
+leather thighhighs < thighhighs; leather
+fishnet thighhighs < thighhighs; fishnet
+kneehighs
+vinyl kneehighs < kneehighs; vinyl
+white kneehighs < kneehighs
+black kneehighs < kneehighs
+striped kneehighs < kneehighs
+over-knee socks
+white over-knee socks < over-knee socks
+black over-knee socks < over-knee socks
+ankle socks
+white ankle socks < ankle socks
+black ankle socks < ankle socks
+frilly ankle socks < ankle socks
+crew socks
+white crew socks < crew socks
+black crew socks < crew socks
+athletic socks < crew socks
+striped stockings < stockings
+pantyhose
+vinyl pantyhose < pantyhose; vinyl
+shiny pantyhose < pantyhose
+black pantyhose < pantyhose
+nude pantyhose < pantyhose
+white pantyhose < pantyhose
+grey pantyhose < pantyhose
+brown pantyhose < pantyhose
+navy pantyhose < pantyhose
+red pantyhose < pantyhose
+blue pantyhose < pantyhose
+pink pantyhose < pantyhose
+purple pantyhose < pantyhose
+green pantyhose < pantyhose
+sheer pantyhose < pantyhose
+opaque pantyhose < pantyhose
+semi-sheer pantyhose < pantyhose
+matte pantyhose < pantyhose
+glossy pantyhose < pantyhose
+shimmer pantyhose < pantyhose
+control top pantyhose < pantyhose
+seamless pantyhose < pantyhose
+backseam pantyhose < pantyhose
+reinforced toe pantyhose < pantyhose
+open toe pantyhose < pantyhose
+sandal toe pantyhose < pantyhose
+patterned pantyhose < pantyhose
+polka dot pantyhose < patterned pantyhose
+argyle pantyhose < patterned pantyhose
+herringbone pantyhose < patterned pantyhose
+diamond pattern pantyhose < patterned pantyhose
+floral pantyhose < patterned pantyhose
+lace pantyhose < patterned pantyhose
+ribbon print pantyhose < patterned pantyhose
+heart pattern pantyhose < patterned pantyhose
+star pattern pantyhose < patterned pantyhose
+plaid pantyhose < patterned pantyhose
+checkered pantyhose < patterned pantyhose
+vertical striped pantyhose < patterned pantyhose
+horizontal striped pantyhose < patterned pantyhose
+spiral striped pantyhose < patterned pantyhose
+fishnet pantyhose < pantyhose; fishnet
+small fishnet pantyhose < fishnet pantyhose
+large fishnet pantyhose < fishnet pantyhose
+fence net pantyhose < fishnet pantyhose
+honeycomb pantyhose < patterned pantyhose
+torn pantyhose < pantyhose
+ripped pantyhose < torn pantyhose
+laddered pantyhose < torn pantyhose
+tights
+vinyl tights < tights; vinyl
+black tights < tights
+white tights < tights
+grey tights < tights
+navy tights < tights
+red tights < tights
+blue tights < tights
+pink tights < tights
+purple tights < tights
+green tights < tights
+yellow tights < tights
+orange tights < tights
+brown tights < tights
+burgundy tights < tights
+maroon tights < tights
+wine tights < tights
+nude tights < tights
+tan tights < tights
+caramel tights < tights
+chocolate tights < tights
+ivory tights < tights
+cream tights < tights
+pastel pink tights < pink tights
+pastel blue tights < blue tights
+pastel purple tights < purple tights
+pastel green tights < green tights
+pastel yellow tights < yellow tights
+neon pink tights < pink tights
+neon green tights < green tights
+neon orange tights < orange tights
+neon yellow tights < yellow tights
+opaque tights < tights
+sheer tights < tights
+semi-opaque tights < tights
+matte tights < tights
+glossy tights < tights
+velvet tights < tights
+fleece-lined tights < tights
+thermal tights < tights
+cable knit tights < tights
+ribbed tights < tights
+textured tights < tights
+microfiber tights < tights
+cotton tights < tights
+wool tights < tights
+silk tights < tights
+patterned tights < tights
+striped tights < patterned tights
+polka dot tights < patterned tights
+argyle tights < patterned tights
+plaid tights < patterned tights
+floral tights < patterned tights
+lace tights < patterned tights
+fishnet tights < tights; fishnet
+star print tights < patterned tights
+heart print tights < patterned tights
+animal print tights < patterned tights
+leopard print tights < animal print tights
+zebra print tights < animal print tights
+gradient tights < tights
+ombre tights < gradient tights
+two-tone tights < tights
+color-block tights < tights
+metallic tights < tights
+gold tights < metallic tights
+silver tights < metallic tights
+glitter tights < tights
+sparkle tights < glitter tights
+holographic tights < tights
+see-through tights < tights
+torn tights < tights
+ripped tights < torn tights
+stirrup tights < tights
+footless tights < tights
+convertible tights < tights
+suspender tights < tights
+crotchless tights < tights
+stockings
+vinyl stockings < stockings; vinyl
+black stockings < stockings
+white stockings < stockings
+nude stockings < stockings
+red stockings < stockings
+blue stockings < stockings
+pink stockings < stockings
+purple stockings < stockings
+green stockings < stockings
+lace-top stockings < stockings
+plain-top stockings < stockings
+silicone-top stockings < stockings
+seamed stockings < stockings
+back-seam stockings < seamed stockings
+cuban heel stockings < stockings
+french heel stockings < stockings
+point heel stockings < stockings
+contrast seam stockings < seamed stockings
+sheer stockings < stockings
+opaque stockings < stockings
+fishnet stockings < stockings; fishnet
+patterned stockings < stockings
+floral stockings < patterned stockings
+bow stockings < stockings
+lace stockings < stockings
+vintage stockings < stockings
+hold-up stockings < stockings
+gartered stockings < stockings
+latex stockings < stockings; latex
+leather stockings < stockings; leather
+leg warmers
+knit leg warmers < leg warmers
+slouch leg warmers < leg warmers
+stirrup leg warmers < leg warmers
+ballet leg warmers < leg warmers
+knee pads
+thigh strap
+thigh band < thigh strap
+thigh garter < thigh strap
+garter belt
+white garter belt < garter belt
+black garter belt < garter belt
+red garter belt < garter belt
+pink garter belt < garter belt
+lace garter belt < garter belt
+satin garter belt < garter belt
+leather garter belt < garter belt; leather
+garter straps < garter belt
+single garter
+sock garters
+suspender belt < garter belt
+leotard
+bodysuit (legwear) < bodysuit
+unitard < leotard
+catsuit
+body stocking
+sheer body stocking < body stocking
+fishnet body stocking < body stocking; fishnet
+lace body stocking < body stocking
+knee brace
+ankle brace
+ankle wrap
+foot wraps
+toe socks
+toe rings
+ankle chain
+leg tattoo < tattoo
+thigh tattoo < tattoo
+calf tattoo < tattoo
+ankle tattoo < tattoo
+zettai ryouiki < thighhighs
+
+# Footwear
+high heels
+vinyl high heels < high heels; vinyl
+vinyl pumps < high heels; vinyl
+platform shoes
+wedge heels < high heels
+stilettos < high heels
+boots
+vinyl boots < boots; vinyl
+shiny boots < boots
+knee boots < boots
+vinyl knee boots < knee boots; vinyl
+thigh boots < boots
+vinyl thigh boots < thigh boots; vinyl
+ankle boots < boots
+vinyl ankle boots < ankle boots; vinyl
+combat boots < boots
+cowboy boots < boots
+rain boots < boots
+ugg boots < boots
+sneakers
+running shoes < sneakers
+sandals
+flip-flops < sandals
+loafers
+oxfords
+mary janes
+slippers
+platform boots < boots; platform shoes
+vinyl platform boots < platform boots; vinyl
+flats
+ballet flats < flats
+clogs
+moccasins
+dress shoes
+barefoot
+toe shoes
+lace-up boots < boots
+high heel boots < boots; high heels
+stiletto boots < high heel boots
+wedge boots < boots; wedge heels
+over-knee boots < boots
+armored boots < boots
+riding boots < boots
+hiking boots < boots
+work boots < boots
+chelsea boots < boots
+lug sole boots < boots
+buckle boots < boots
+zipper boots < boots
+fur boots < boots
+suede boots < boots
+patent leather shoes
+strappy heels < high heels
+ankle strap heels < high heels
+peep-toe heels < high heels
+pointed toe heels < high heels
+kitten heels < high heels
+block heels < high heels
+slingback heels < high heels
+mules
+espadrilles
+gladiator sandals < sandals
+platform sandals < sandals; platform shoes
+wooden sandals < sandals
+geta < wooden sandals
+zori < sandals
+waraji < sandals
+tabi
+tabi boots < boots; tabi
+ballet shoes
+pointe shoes < ballet shoes
+dance shoes
+tap shoes < dance shoes
+jazz shoes < dance shoes
+sneaker boots < boots; sneakers
+chunky sneakers < sneakers
+high-top sneakers < sneakers
+low-top sneakers < sneakers
+slip-on shoes
+canvas shoes
+converse < canvas shoes
+school shoes
+uwabaki < school shoes
+indoor shoes
+gym shoes
+cleats
+crampons
+ski boots < boots
+ice skates
+roller blades
+roller skates
+knee-high boots < boots
+calf-high boots < boots
+mid-calf boots < boots
+thigh-high boots < thigh boots
+hip boots < boots
+wader boots < boots
+knight boots < boots
+witch boots < boots
+elf shoes
+curled toe shoes
+jester shoes
+bunny slippers < slippers
+cat slippers < slippers
+animal slippers < slippers
+house slippers < slippers
+fuzzy slippers < slippers
+
+# Gloves / Handwear
+gloves
+vinyl gloves < gloves; vinyl
+fingerless gloves < gloves
+vinyl fingerless gloves < fingerless gloves; vinyl
+elbow gloves < gloves
+vinyl elbow gloves < elbow gloves; vinyl
+long gloves < gloves
+vinyl long gloves < long gloves; vinyl
+leather gloves < gloves; leather
+lace gloves < gloves
+mittens
+wrist wraps
+wristband
+bracelet
+bangle < bracelet
+wrist cuffs
+hand wraps
+latex gloves < gloves; latex
+rubber gloves < gloves; rubber
+opera gloves < long gloves
+evening gloves < long gloves
+bridal gloves < gloves
+driving gloves < gloves
+tactical gloves < gloves
+combat gloves < gloves
+boxing gloves < gloves
+gardening gloves < gloves
+work gloves < gloves
+medical gloves < gloves
+half-finger gloves < fingerless gloves
+gauntlets (handwear) < gloves
+arm guards
+vambraces < arm guards
+arm warmers
+detached sleeves
+single glove < gloves
+mismatched gloves < gloves
+fur-trimmed gloves < gloves
+ribbon-laced gloves < gloves
+studded gloves < gloves
+spiked gloves < gloves
+armored gloves < gloves
+clawed gloves < gloves
+paw gloves < gloves
+cat paw gloves < paw gloves
+
+# Headwear
+hat
+baseball cap < hat
+beanie < hat
+beret < hat
+top hat < hat
+fedora < hat
+cowboy hat < hat
+straw hat < hat
+witch hat < hat
+santa hat < hat
+crown
+tiara < crown
+diadem < crown
+headband
+hair ribbon
+hair bow < hair ribbon
+hairclip
+hair flower
+hair ornament
+hairpin < hairclip
+scrunchie
+headphones
+over-ear headphones < headphones
+earbuds < headphones
+helmet
+hood
+bandana
+turban
+veil
+kanzashi < hair ornament
+hair tie
+flower crown < crown
+laurel wreath
+halo
+party hat < hat
+visor cap < hat
+bucket hat < hat
+sun hat < hat
+newsboy cap < hat
+military cap < hat
+peaked cap < military cap
+nurse cap < hat
+chef hat < hat
+hard hat < helmet
+mini hat < hat
+tilted hat < hat
+mini crown < crown
+mini top hat < top hat; mini hat
+hair stick < hair ornament
+hair comb < hair ornament
+head wings
+head fins
+deely boppers
+cat ear headband < headband
+bunny ear headband < headband
+devil horn headband < headband
+angel halo headband < headband
+maid headband < headband
+maid headdress < maid headband
+frilly headband < headband
+lace headband < headband
+ribbon headband < headband
+jeweled headband < headband
+chain headband < headband
+circlet < crown
+forehead jewel
+forehead protector
+bindi < forehead jewel
+head chain
+head wreath
+bridal veil < veil
+lace veil < veil
+hair net
+snood < hair net
+caul < hair net
+wimple
+coif
+bonnet < hat
+mob cap < hat
+night cap < hat
+sleeping cap < night cap
+swim cap
+shower cap
+graduation cap < hat
+mortarboard < graduation cap
+sailor hat < hat
+admiral hat < military cap
+captain hat < military cap
+pirate hat < hat
+tricorne < hat
+bicorne < hat
+kepi < military cap
+forage cap < military cap
+ushanka < hat
+fur hat < hat
+pom pom hat < hat
+aviator hat < hat
+flight helmet < helmet
+space helmet < helmet
+diving helmet < helmet
+knight helmet < helmet
+viking helmet < helmet
+samurai helmet < helmet
+kabuto < samurai helmet
+jingasa < hat
+sugegasa < hat
+rice hat < hat
+conical hat < hat
+coolie hat < conical hat
+pith helmet < helmet
+safari hat < hat
+sombrero < hat
+fez < hat
+tam o shanter < hat
+pillbox hat < hat
+fascinator < hat
+cocktail hat < hat
+cloche hat < hat
+boater hat < hat
+flat cap < hat
+ivy cap < flat cap
+deerstalker < hat
+ear muffs
+head scarf
+kerchief < head scarf
+do-rag < head scarf
+sweatband
+headlamp
+miner's helmet < helmet
+construction helmet < helmet
+football helmet < helmet
+motorcycle helmet < helmet
+bicycle helmet < helmet
+ski goggles < goggles
+welding mask < mask
+fencing mask < mask
+catcher mask < mask
+paper bag over head
+
+# Neckwear / Accessories
+choker
+vinyl choker < choker; vinyl
+collar
+vinyl collar < collar; vinyl
+ribbon
+bowtie
+necktie
+scarf
+shawl
+stole < shawl
+bandana
+pendant
+necklace
+chain necklace < necklace
+pearl necklace < necklace
+dog tags < necklace
+lace collar < collar
+bell collar < collar
+neck ribbon < ribbon
+cravat
+bolo tie
+lei < necklace
+lanyard
+leather choker < choker; leather
+studded choker < choker
+spiked choker < choker
+lace choker < choker
+ribbon choker < choker
+velvet choker < choker
+chain choker < choker
+jeweled choker < choker
+heart choker < choker
+o-ring choker < choker
+buckle choker < choker
+collar with leash < collar
+collar with bell < collar
+collar with tag < collar
+slave collar < collar
+posture collar < collar
+pet collar < collar
+decorative collar < collar
+fur collar < collar
+feather boa
+neck corset < corset
+neck brace
+neck ring
+torque < necklace
+gorget
+neck guard < gorget
+ascot
+jabot
+ruffle collar < collar
+elizabethan collar < collar
+ruff < elizabethan collar
+sailor neckerchief
+cowl neck
+infinity scarf < scarf
+knit scarf < scarf
+silk scarf < scarf
+fur stole < stole
+mink stole < fur stole
+fox stole < fur stole
+capelet
+shoulder wrap
+prayer beads necklace < necklace
+rosary necklace < necklace
+cross necklace < necklace
+crucifix necklace < cross necklace
+star necklace < necklace
+moon necklace < necklace
+heart necklace < necklace
+key necklace < necklace
+locket < necklace
+cameo < necklace
+amulet necklace < necklace
+crystal necklace < necklace
+gemstone necklace < necklace
+diamond necklace < gemstone necklace
+emerald necklace < gemstone necklace
+ruby necklace < gemstone necklace
+sapphire necklace < gemstone necklace
+gold necklace < necklace
+silver necklace < necklace
+beaded necklace < necklace
+shell necklace < necklace
+tooth necklace < necklace
+fang necklace < tooth necklace
+bone necklace < necklace
+statement necklace < necklace
+layered necklaces < necklace
+name necklace < necklace
+ID badge
+press badge < ID badge
+convention badge < ID badge
+backstage pass < ID badge
+vinyl belt < belts; vinyl
+vinyl harness < vinyl
+
+# Earwear / Jewelry
+earrings
+stud earrings < earrings
+hoop earrings < earrings
+drop earrings < earrings
+ear cuffs < earrings
+ear piercing
+nose ring
+lip ring
+eyebrow piercing
+rings
+signet ring < rings
+engagement ring < rings
+anklet
+brooch
+watch
+pocket watch < watch
+armband
+dangle earrings < earrings
+chandelier earrings < dangle earrings
+tassel earrings < dangle earrings
+feather earrings < dangle earrings
+chain earrings < earrings
+cross earrings < earrings
+star earrings < earrings
+heart earrings < earrings
+skull earrings < earrings
+gem earrings < earrings
+pearl earrings < earrings
+gold earrings < earrings
+silver earrings < earrings
+clip-on earrings < earrings
+ear chain < earrings
+ear thread < earrings
+tragus piercing < ear piercing
+industrial piercing < ear piercing
+helix piercing < ear piercing
+conch piercing < ear piercing
+rook piercing < ear piercing
+septum piercing < nose ring
+labret piercing < lip ring
+monroe piercing
+bridge piercing
+tongue piercing
+navel piercing
+belly button ring < navel piercing
+nipple piercing
+wedding ring < rings
+class ring < rings
+mood ring < rings
+cocktail ring < rings
+stackable rings < rings
+knuckle rings < rings
+thumb ring < rings
+toe ring < rings
+cuff bracelet < bracelet
+charm bracelet < bracelet
+friendship bracelet < bracelet
+beaded bracelet < bracelet
+leather bracelet < bracelet; leather
+chain bracelet < bracelet
+link bracelet < bracelet
+tennis bracelet < bracelet
+wrap bracelet < bracelet
+slider bracelet < bracelet
+bangle bracelet < bangle
+gold bracelet < bracelet
+silver bracelet < bracelet
+wristwatch < watch
+digital watch < wristwatch
+analog watch < wristwatch
+smartwatch < wristwatch
+sundial watch < watch
+luxury watch < wristwatch
+sports watch < wristwatch
+dive watch < wristwatch
+cameo brooch < brooch
+flower brooch < brooch
+ribbon brooch < brooch
+jeweled brooch < brooch
+enamel pin
+lapel pin
+button pin
+safety pin accessory
+hair jewelry < hair ornament
+body chain
+waist chain < body chain
+hip chain < body chain
+thigh chain < body chain
+hand chain < body chain
+finger chain < body chain
+slave bracelet < bracelet
+arm cuff
+upper arm bracelet < bracelet
+arm ring
+
+# Fantasy / Non-Human Features
+cat ears < animal ears
+dog ears < animal ears
+fox ears < animal ears
+rabbit ears < animal ears
+wolf ears < animal ears
+mouse ears < animal ears
+bear ears < animal ears
+deer ears < animal ears
+elf ears < pointed ears
+pointed ears
+horns
+small horns < horns
+large horns < horns
+ram horns < horns
+antlers < horns
+wings
+angel wings < wings
+demon wings < wings
+bat wings < wings
+butterfly wings < wings
+fairy wings < wings
+feathered wings < wings
+mechanical wings < wings
+insect wings < wings
+dragon wings < wings
+tail
+cat tail < tail
+dog tail < tail
+fox tail < tail
+wolf tail < tail
+rabbit tail < tail
+demon tail < tail
+dragon tail < tail
+horse tail < tail
+fish tail < tail
+forked tail < tail
+fluffy tail < tail
+scales
+fins
+fangs
+claws
+paws
+fur
+feathers
+antennae
+extra arms
+extra eyes
+third eye < extra eyes
+multiple tails < tail
+animal ears
+kemonomimi < animal ears
+lion ears < animal ears
+tiger ears < animal ears
+horse ears < animal ears
+cow ears < animal ears
+sheep ears < animal ears
+goat ears < animal ears
+pig ears < animal ears
+bat ears < animal ears
+raccoon ears < animal ears
+squirrel ears < animal ears
+chipmunk ears < animal ears
+hamster ears < animal ears
+ferret ears < animal ears
+otter ears < animal ears
+seal ears < animal ears
+tanuki ears < animal ears
+panda ears < animal ears
+koala ears < animal ears
+monkey ears < animal ears
+bird ears < animal ears
+owl ears < animal ears
+fish ears < animal ears
+shark fins < fins
+dolphin fins < fins
+whale tail < tail
+mermaid tail < fish tail
+lamia tail < snake tail
+snake tail < tail
+lizard tail < tail
+scorpion tail < tail
+peacock tail < tail
+bird tail < tail
+feathered tail < tail
+skeletal tail < tail
+bone tail < skeletal tail
+ethereal tail < tail
+flame tail < tail
+shadow tail < tail
+crystal tail < tail
+mechanical tail < tail
+robotic tail < mechanical tail
+cybernetic tail < mechanical tail
+detachable tail < tail
+prehensile tail < tail
+coiled tail < tail
+curled tail < tail
+wagging tail < tail
+raised tail < tail
+lowered tail < tail
+between legs tail < tail
+wrapped tail < tail
+small wings < wings
+large wings < wings
+folded wings < wings
+spread wings < wings
+broken wings < wings
+skeletal wings < wings
+crystal wings < wings
+flame wings < wings
+ice wings < wings
+shadow wings < wings
+light wings < wings
+energy wings < wings
+holographic wings < wings
+transparent wings < wings
+translucent wings < wings
+iridescent wings < wings
+metallic wings < wings
+scaled wings < wings
+webbed wings < wings
+torn wings < wings
+one wing < wings
+asymmetrical wings < wings
+six wings < wings
+multiple wings < wings
+back wings < wings
+head wings
+ankle wings < wings
+hip wings < wings
+waist wings < wings
+arm wings < wings
+wing ears
+fake wings < wings
+costume wings < wings
+oni horns < horns
+demon horns < horns
+devil horns < demon horns
+unicorn horn < horns
+dragon horns < horns
+goat horns < horns
+cow horns < horns
+bull horns < cow horns
+sheep horns < horns
+curled horns < horns
+straight horns < horns
+branching horns < horns
+spiral horns < horns
+broken horn < horns
+single horn < horns
+asymmetrical horns < horns
+glowing horns < horns
+crystal horns < horns
+flame horns < horns
+ice horns < horns
+shadow horns < horns
+mechanical horns < horns
+fake horns < horns
+costume horns < horns
+halo (fantasy) < halo
+dark halo < halo (fantasy)
+broken halo < halo (fantasy)
+tilted halo < halo (fantasy)
+floating halo < halo (fantasy)
+flaming halo < halo (fantasy)
+thorned halo < halo (fantasy)
+mechanical halo < halo (fantasy)
+crown halo < halo (fantasy)
+nimbus < halo (fantasy)
+aura
+glowing aura < aura
+dark aura < aura
+flame aura < aura
+electric aura < aura
+magic aura < aura
+holy aura < aura
+demonic aura < aura
+spirit aura < aura
+energy aura < aura
+magical circle
+magic runes
+floating runes < magic runes
+body runes < magic runes
+tattoo runes < magic runes
+glowing tattoo < tattoo
+cursed mark
+seal mark < cursed mark
+brand mark < cursed mark
+stigmata
+eye power
+magic eye < eye power
+evil eye < eye power
+all-seeing eye < eye power
+sharingan-like < eye power
+rinnegan-like < eye power
+byakugan-like < eye power
+geass-like < eye power
+mystic eyes < eye power
+demon eyes < eye power
+dragon eyes < eye power
+snake eyes
+cat eyes
+wolf eyes
+compound eyes
+insect eyes < compound eyes
+multiple eyes < extra eyes
+no eyes
+empty eyes
+void eyes < empty eyes
+starry eyes
+galaxy eyes < starry eyes
+fire eyes
+ice eyes
+lightning eyes
+crystal eyes
+mechanical eyes
+cybernetic eyes < mechanical eyes
+prosthetic eyes < mechanical eyes
+glass eye < prosthetic eyes
+gem eyes
+clock eyes
+spiral eyes
+target eyes
+crosshair eyes < target eyes
+broken eyes
+bleeding eyes
+tears of blood < bleeding eyes
+pointy ears < pointed ears
+long pointy ears < pointy ears
+droopy ears
+floppy ears < droopy ears
+perked ears
+folded ears
+twitching ears
+ear tufts
+ear fluff < ear tufts
+inner ear fluff < ear fluff
+ear tags
+ear piercings (animal)
+ear ornaments
+ear covers
+ear muffs (animal)
+face markings
+whisker markings < face markings
+tribal markings < face markings
+war paint markings < face markings
+claw marks
+bite marks
+scratch marks
+vein marks
+corruption marks
+crystal growths
+bark skin
+stone skin
+metal skin
+glass skin
+transparent body
+ethereal body
+ghostly body < ethereal body
+skeletal
+undead
+zombie < undead
+mummy < undead
+lich < undead
+wraith < undead
+specter < undead
+phantom < undead
+spirit
+ghost < spirit
+poltergeist < ghost
+revenant < undead
+dullahan < undead
+headless
+detachable head < headless
+floating head < headless
+wolf girl < kemonomimi
+wolf boy < kemonomimi
+cat girl < kemonomimi
+cat boy < kemonomimi
+dog girl < kemonomimi
+dog boy < kemonomimi
+fox girl < kemonomimi
+fox boy < kemonomimi
+rabbit girl < kemonomimi
+rabbit boy < kemonomimi
+bunny boy < rabbit boy
+bear girl < kemonomimi
+bear boy < kemonomimi
+mouse girl < kemonomimi
+mouse boy < kemonomimi
+sheep girl < kemonomimi
+sheep boy < kemonomimi
+cow girl < kemonomimi
+cow boy < kemonomimi
+bull boy < cow boy
+pig girl < kemonomimi
+pig boy < kemonomimi
+horse girl < kemonomimi
+horse boy < kemonomimi
+raccoon girl < kemonomimi
+raccoon boy < kemonomimi
+squirrel girl < kemonomimi
+squirrel boy < kemonomimi
+bird girl < kemonomimi
+bird boy < kemonomimi
+shark girl < kemonomimi
+shark boy < kemonomimi
+fish girl < kemonomimi
+fish boy < kemonomimi
+spider girl
+spider boy
+snake girl
+snake boy
+lizard girl
+lizard boy
+dragon girl
+dragon boy
+demon girl
+demon boy
+angel girl
+angel boy
+elf girl
+elf boy
+vampire girl
+vampire boy
+zombie girl < zombie
+zombie boy < zombie
+ghost girl < ghost
+ghost boy < ghost
+robot girl
+robot boy
+android girl < robot girl
+android boy < robot boy
+cyborg girl
+cyborg boy
+slime girl
+slime boy
+alien girl
+alien boy
+monster girl
+monster boy
+lamia < snake girl
+naga < lamia
+centaur
+centauress < centaur
+harpy < bird girl
+siren < harpy
+mermaid < fish girl
+merman < fish boy
+cecaelia
+scylla < cecaelia
+arachne < spider girl
+scorpion girl
+bee girl
+moth girl
+butterfly girl
+dragonfly girl
+mantis girl
+ant girl
+golem girl
+dryad
+nymph
+sylph < nymph
+undine < nymph
+salamander girl
+phoenix girl
+thunderbird girl
+kitsune < fox girl
+tanuki girl < raccoon girl
+inari < kitsune
+bakeneko < cat girl
+nekomata < bakeneko
+jorogumo < spider girl
+yuki-onna
+oni girl
+oni boy
+ogress
+ogre
+tengu girl
+tengu boy
+kappa girl
+kappa boy
+wyvern girl < dragon girl
+wyrm girl < dragon girl
+basilisk girl
+gorgon
+medusa < gorgon
+minotaur girl
+minotaur boy
+werewolf girl < wolf girl
+werewolf boy < wolf boy
+werebeast
+shapeshifter
+doppelganger < shapeshifter
+changeling < shapeshifter
+skinwalker < shapeshifter
+dhampir < vampire girl
+ghoul girl
+ghoul boy
+frankenstein girl
+witch (monster girl) < witch
+dark elf < elf girl
+high elf < elf girl
+wood elf < elf girl
+moon elf < elf girl
+sun elf < elf girl
+dwarf girl
+dwarf boy
+halfling girl
+halfling boy
+gnome girl
+gnome boy
+goblin girl
+goblin boy
+orc girl
+orc boy
+troll girl
+troll boy
+giant girl
+giant boy
+giantess < giant girl
+tiny girl
+fairy girl
+fairy boy
+pixie girl < fairy girl
+sprite girl < fairy girl
+wisp girl
+djinn girl
+genie girl < djinn girl
+fallen angel girl < angel girl
+archangel < angel girl
+seraph < angel girl
+cherub < angel girl
+valkyrie girl < valkyrie
+einherjar
+norns
+dark angel girl < fallen angel girl
+nephilim
+devil girl < demon girl
+imp girl < demon girl
+fiend girl < demon girl
+archdevil girl < devil girl
+lilim < demon girl
+lilith < demon girl
+succubus < demon girl
+incubus < demon boy
+nightmare girl
+hell hound girl
+cerberus girl < hell hound girl
+fenrir girl < wolf girl
+chimera girl
+manticore girl
+griffon girl
+hippogriff girl < griffon girl
+pegasus girl
+unicorn girl
+qilin girl
+kirin girl < qilin girl
+leviathan girl
+kraken girl
+cthulhu girl
+eldritch girl
+cosmic horror girl < eldritch girl
+aberration
+automaton girl < robot girl
+homunculus girl
+artificial girl
+doll girl
+puppet girl < doll girl
+marionette girl < puppet girl
+living doll < doll girl
+ball-jointed doll < doll girl
+porcelain doll girl < doll girl
+ragdoll girl < doll girl
+clockwork girl
+wind-up girl < clockwork girl
+steam-powered girl
+magitek girl
+golem
+gargoyle girl
+living statue
+living armor
+sword girl (tsukumogami)
+umbrella girl (karakasa)
+lantern girl (chouchin)
+mirror girl
+book girl (tsukumogami)
+yokai
+ayakashi < yokai
+obake < yokai
+bakemono < yokai
+tsukumogami < yokai
+shikigami
+familiar
+
+# Body Features / Marks
+tattoo
+mole
+scar
+beauty mark < mole
+birthmark
+tan
+tan lines < tan
+pale skin
+dark skin
+fair skin < pale skin
+olive skin
+freckles
+dimples
+abs
+muscular
+slim
+petite
+tall
+short
+curvy
+athletic build < muscular
+piercings
+body paint
+bandages
+bandaid < bandages
+bruise
+blush stickers
+large breasts
+medium breasts
+small breasts
+flat chest
+huge breasts < large breasts
+gigantic breasts < huge breasts
+plump
+chubby
+skinny
+toned < muscular
+well-built < muscular
+broad shoulders
+narrow waist
+wide hips
+thick thighs
+long legs
+short legs
+long arms
+big hands
+small hands
+long fingers
+long neck
+short neck
+collarbone
+visible ribs
+hip bones
+spine visible
+shoulder blades
+back dimples
+navel
+outie navel < navel
+innie navel < navel
+moles on body < mole
+beauty mark under eye < beauty mark
+beauty mark on cheek < beauty mark
+facial scar < scar
+eye scar < facial scar
+cheek scar < facial scar
+lip scar < facial scar
+neck scar < scar
+chest scar < scar
+back scar < scar
+arm scar < scar
+leg scar < scar
+burn scar < scar
+surgical scar < scar
+cross-shaped scar < scar
+x-shaped scar < scar
+stitched scar < scar
+barcode tattoo < tattoo
+tribal tattoo < tattoo
+sleeve tattoo < tattoo
+back tattoo < tattoo
+chest tattoo < tattoo
+shoulder tattoo < tattoo
+arm tattoo < tattoo
+wrist tattoo < tattoo
+hand tattoo < tattoo
+finger tattoo < tattoo
+neck tattoo < tattoo
+face tattoo < tattoo
+tramp stamp < tattoo
+hip tattoo < tattoo
+stomach tattoo < tattoo
+rib tattoo < tattoo
+foot tattoo < tattoo
+matching tattoos < tattoo
+temporary tattoo < tattoo
+henna < temporary tattoo
+body writing
+countdown
+tally marks
+number tattoo < tattoo
+symbol tattoo < tattoo
+kanji tattoo < tattoo
+runic tattoo < tattoo
+floral tattoo < tattoo
+dragon tattoo < tattoo
+phoenix tattoo < tattoo
+butterfly tattoo < tattoo
+skull tattoo < tattoo
+heart tattoo < tattoo
+star tattoo < tattoo
+moon tattoo < tattoo
+sun tattoo < tattoo
+snake tattoo < tattoo
+rose tattoo < tattoo
+cherry blossom tattoo < tattoo
+koi tattoo < tattoo
+tiger tattoo < tattoo
+irezumi < tattoo
+yakuza tattoo < irezumi
+full body tattoo < tattoo
+magic tattoo < tattoo
+cursed tattoo < tattoo
+seal tattoo < tattoo
+tan skin < tan
+tanned < tan
+farmer tan < tan lines
+swimsuit tan < tan lines
+bikini tan < tan lines
+sock tan < tan lines
+glove tan < tan lines
+raccoon tan < tan lines
+goggle tan < tan lines
+dark-skinned female < dark skin
+light-skinned female < pale skin
+albino
+vitiligo
+heterochromia iridis < heterochromia
+central heterochromia < heterochromia
+sectoral heterochromia < heterochromia
+body hair
+armpit hair < body hair
+leg hair < body hair
+arm hair < body hair
+stomach hair < body hair
+chest hair (female) < body hair
+back hair < body hair
+eyebrows
+thick eyebrows < eyebrows
+thin eyebrows < eyebrows
+arched eyebrows < eyebrows
+straight eyebrows < eyebrows
+furrowed eyebrows < eyebrows
+raised eyebrows < eyebrows
+connected eyebrows < eyebrows
+split eyebrows < eyebrows
+shaved eyebrows < eyebrows
+no eyebrows
+colored eyebrows < eyebrows
+mismatched eyebrows < eyebrows
+eyelashes
+long eyelashes < eyelashes
+thick eyelashes < eyelashes
+lower eyelashes < eyelashes
+colored eyelashes < eyelashes
+fake eyelashes < eyelashes
+no eyelashes
+lips
+thin lips < lips
+full lips < lips
+heart-shaped lips < lips
+bee-stung lips < lips
+glossy lips < lips
+matte lips < lips
+colored lips < lips
+red lips < colored lips
+pink lips < colored lips
+dark lips < colored lips
+black lips < dark lips
+blue lips < colored lips
+purple lips < colored lips
+nude lips < lips
+teeth
+straight teeth < teeth
+crooked teeth < teeth
+gap teeth < teeth
+buck teeth < teeth
+sharp teeth < teeth
+vampire teeth < sharp teeth
+shark teeth < sharp teeth
+gold tooth < teeth
+missing tooth < teeth
+braces < teeth
+retainer < teeth
+tongue
+long tongue < tongue
+forked tongue < tongue
+pierced tongue < tongue
+black tongue < tongue
+blue tongue < tongue
+tongue tattoo < tattoo
+nails
+long nails < nails
+short nails < nails
+stiletto nails < long nails
+almond nails < nails
+coffin nails < nails
+square nails < nails
+round nails < nails
+pointed nails < nails
+painted nails < nails
+red nails < painted nails
+pink nails < painted nails
+black nails < painted nails
+white nails < painted nails
+blue nails < painted nails
+purple nails < painted nails
+green nails < painted nails
+gold nails < painted nails
+silver nails < painted nails
+french manicure < painted nails
+ombre nails < painted nails
+glitter nails < painted nails
+matte nails < painted nails
+chrome nails < painted nails
+nail art < painted nails
+press-on nails < nails
+acrylic nails < nails
+gel nails < nails
+natural nails < nails
+toenails painted < painted nails
+matching nails < painted nails
+mismatched nails < painted nails
+chipped nail polish < painted nails
+no nail polish < nails
+claw nails < pointed nails
+
+# Expressions / Face
+smile
+grin < smile
+smirk < smile
+blush
+frown
+crying
+tears < crying
+winking
+closed eyes
+half-closed eyes
+open mouth
+closed mouth
+tongue out
+pout
+surprised
+angry
+sad
+happy
+bored
+embarrassed
+shy
+confident
+determined
+worried
+confused
+laughing
+screaming
+sleeping
+drooling
+nose bleed
+blank stare
+glare
+soft smile < smile
+toothy grin < grin
+evil smile < smile
+nervous smile < smile
+forced smile < smile
+gentle expression
+melancholy
+deadpan
+stoic
+playful
+seductive
+innocent
+scared
+disgusted
+annoyed
+contemplative
+peaceful
+fierce
+exhausted
+one eye closed
+squinting
+wide-eyed
+narrowed eyes
+rolling eyes
+teary eyes < tears
+sparkling eyes
+heart eyes
+spiral eyes
+yandere eyes
+crazy eyes
+bedroom eyes
+doe eyes
+puppy eyes < doe eyes
+lidded eyes
+heavy-lidded eyes < lidded eyes
+vacant eyes
+distant eyes < vacant eyes
+unfocused eyes < vacant eyes
+focused eyes
+intense eyes < focused eyes
+piercing gaze < intense eyes
+gentle gaze
+longing gaze
+loving gaze
+lustful gaze
+hungry eyes
+predatory eyes
+cold eyes
+warm eyes
+kind eyes < warm eyes
+cruel eyes < cold eyes
+mischievous eyes
+knowing look
+suspicious look
+disapproving look
+judging look
+exasperated
+frustrated
+furious < angry
+enraged < furious
+livid < enraged
+irritated < annoyed
+displeased
+dissatisfied < displeased
+resigned
+defeated
+hopeless
+despairing < hopeless
+anguished
+pained
+suffering < pained
+tormented < suffering
+haunted
+traumatized
+shell-shocked < traumatized
+dazed
+stunned < dazed
+bewildered < confused
+flabbergasted < surprised
+awestruck
+amazed < awestruck
+astonished < amazed
+fascinated
+curious
+intrigued < curious
+interested < curious
+attentive
+alert
+vigilant < alert
+wary
+cautious < wary
+suspicious
+paranoid < suspicious
+nervous
+anxious < nervous
+uneasy < anxious
+apprehensive < uneasy
+tense
+stressed < tense
+overwhelmed < stressed
+panicked < overwhelmed
+terrified < scared
+horrified < terrified
+petrified < horrified
+trembling
+shaking < trembling
+hyperventilating
+relieved
+grateful
+thankful < grateful
+content
+satisfied < content
+pleased < satisfied
+delighted < pleased
+overjoyed < delighted
+ecstatic < overjoyed
+euphoric < ecstatic
+blissful
+serene < blissful
+calm < serene
+relaxed < calm
+at ease < relaxed
+comfortable < at ease
+cozy < comfortable
+warm expression
+cold expression
+blank expression
+neutral expression < blank expression
+poker face < neutral expression
+resting bitch face
+thinking
+pondering < thinking
+musing < pondering
+daydreaming
+lost in thought < daydreaming
+reminiscing
+nostalgic expression < reminiscing
+wistful
+bittersweet
+rueful < bittersweet
+regretful
+apologetic < regretful
+guilty
+ashamed < guilty
+humiliated < ashamed
+mortified < humiliated
+sheepish
+coy
+flirtatious
+teasing
+taunting < teasing
+mocking
+sneering < mocking
+scoffing
+disdainful
+condescending < disdainful
+arrogant
+haughty < arrogant
+proud
+smug < proud
+self-satisfied < smug
+triumphant
+victorious < triumphant
+defiant
+rebellious < defiant
+challenging
+brave
+courageous < brave
+heroic expression
+noble expression
+dignified
+composed
+poised < composed
+graceful expression
+elegant expression < graceful expression
+regal expression < elegant expression
+authoritative
+commanding < authoritative
+intimidating
+menacing < intimidating
+threatening < menacing
+dangerous
+sinister < dangerous
+malicious < sinister
+wicked < malicious
+devious
+cunning < devious
+sly < cunning
+crafty < sly
+scheming
+plotting < scheming
+maniacal
+unhinged < maniacal
+psychotic < unhinged
+deranged < psychotic
+disturbed
+unsettling
+eerie expression < unsettling
+creepy smile < unsettling
+uncanny valley
+hollow expression
+soulless eyes
+dead eyes < soulless eyes
+lifeless < dead eyes
+zombie-like < lifeless
+hypnotized
+mind-controlled < hypnotized
+possessed
+entranced < hypnotized
+mesmerized < entranced
+captivated < mesmerized
+spellbound < captivated
+lovestruck
+infatuated < lovestruck
+adoring < infatuated
+worshiping < adoring
+devoted
+loyal expression < devoted
+protective
+maternal < protective
+caring < maternal
+nurturing < caring
+comforting
+encouraging
+supportive < encouraging
+sympathetic
+empathetic < sympathetic
+compassionate < empathetic
+pitying
+concerned
+solicitous < concerned
+attentive expression < attentive
+listening
+understanding
+accepting
+forgiving
+
+# Poses / Body Position
+sitting
+standing
+lying down
+lying on back < lying down
+lying on stomach < lying down
+lying on side < lying down
+kneeling
+squatting
+crouching < squatting
+leaning
+leaning forward < leaning
+leaning back < leaning
+leaning against wall < leaning
+walking
+running
+jumping
+flying
+floating
+falling
+climbing
+crawling
+stretching
+dancing
+fighting stance
+action pose
+dynamic pose < action pose
+contrapposto
+reclining < lying down
+lounging < reclining
+crossed legs
+crossed arms
+hand on hip
+hands on hips < hand on hip
+hand behind head
+arms behind back
+arms raised
+arms spread < arms raised
+hand on chest
+hand on cheek
+hand on chin
+finger to lips
+peace sign
+thumbs up
+pointing
+waving
+salute
+fist pump
+clasped hands
+praying
+hugging
+piggyback
+carrying
+holding hands
+back-to-back
+facing away
+over the shoulder
+head tilt
+looking up
+looking down
+looking over shoulder
+looking back
+profile
+three-quarter view
+from above
+from below
+from behind
+from side
+close-up
+full body
+upper body
+lower body
+cowboy shot
+dutch angle
+birds-eye view
+worms-eye view
+foreshortening
+reaching out
+turning around
+spin
+twirl < spin
+curtsy
+bow
+kowtow < bow
+handstand
+headstand
+split
+yoga pose
+meditation pose
+fetal position
+seiza < sitting
+agura < sitting
+wariza < sitting
+yokozuwari < sitting
+indian style sitting < sitting
+legs apart
+legs together
+one knee up
+hugging knees
+chin on knees < hugging knees
+sitting on edge
+sitting on floor < sitting
+sitting on chair < sitting
+sitting on bed < sitting
+sitting on desk < sitting
+sitting on stairs < sitting
+sitting on bench < sitting
+sitting on swing < sitting
+sitting on windowsill < sitting
+sitting on lap < sitting
+sitting on throne < sitting
+sitting on ground < sitting
+perching
+straddling
+mounting < straddling
+riding
+sidesaddle < riding
+standing on one leg < standing
+tiptoes < standing
+feet together
+feet apart
+wide stance < feet apart
+narrow stance < feet together
+weight shift
+hip thrust
+arched back
+bent over
+hunched over < bent over
+slouching
+straight posture
+rigid posture < straight posture
+relaxed posture
+casual stance < relaxed posture
+power stance
+superhero landing
+victory pose
+idol pose
+gravure pose
+pinup pose
+model pose
+fashion pose < model pose
+runway pose < model pose
+magazine cover pose < model pose
+photo pose < model pose
+selfie pose < photo pose
+duck lips pose < selfie pose
+cat pose < yoga pose
+dog pose < yoga pose
+frog pose < yoga pose
+bird pose < yoga pose
+crane pose < yoga pose
+tree pose < yoga pose
+warrior pose < yoga pose
+downward dog pose < yoga pose
+child pose < yoga pose
+cobra pose < yoga pose
+bridge pose < yoga pose
+plank pose
+push-up position < plank pose
+sit-up position
+pull-up position
+deadlift position
+squat position < squatting
+lunge position
+kick
+high kick < kick
+roundhouse kick < kick
+flying kick < kick
+axe kick < kick
+side kick < kick
+front kick < kick
+spinning kick < kick
+dropkick < kick
+punch
+uppercut < punch
+jab < punch
+hook < punch
+straight punch < punch
+cross punch < punch
+haymaker < punch
+palm strike
+chop
+backfist < punch
+elbow strike
+knee strike
+headbutt
+tackle
+grapple
+submission hold < grapple
+armbar < submission hold
+chokehold < submission hold
+suplex
+throw
+flip
+cartwheel < flip
+backflip < flip
+frontflip < flip
+somersault < flip
+aerial < flip
+parkour
+wall run < parkour
+wall jump < parkour
+wall slide < parkour
+pole dance < dancing
+lap dance < dancing
+strip pose
+fan dance < dancing
+sword dance < dancing
+war dance < dancing
+ritual dance < dancing
+ballet pose < dancing
+arabesque < ballet pose
+plie < ballet pose
+pirouette < ballet pose
+grand jete < ballet pose
+pointe pose < ballet pose
+tango pose < dancing
+waltz pose < dancing
+salsa pose < dancing
+breakdance < dancing
+hip hop dance < dancing
+pop and lock < hip hop dance
+robot dance < dancing
+shuffle dance < dancing
+moonwalk < dancing
+macarena < dancing
+dabbing
+floss dance < dancing
+fortnite dance < dancing
+t-pose
+a-pose
+reference pose
+anatomical pose < reference pose
+mannequin pose
+doll pose < mannequin pose
+puppet pose < mannequin pose
+marionette pose < puppet pose
+crucifixion pose
+spread eagle
+starfish pose < spread eagle
+snow angel pose < spread eagle
+surrender pose
+hands up < surrender pose
+hands behind back
+hands tied
+bound < hands tied
+restrained < bound
+chained < restrained
+shackled < chained
+handcuffed < restrained
+tied up < bound
+rope bondage < tied up
+shibari < rope bondage
+suspended
+hanging < suspended
+dangling < hanging
+swinging
+balancing
+tightrope < balancing
+surfing
+skateboarding
+snowboarding
+skiing
+ice skating
+roller skating
+cycling
+horseback riding < riding
+motorcycle riding < riding
+driving
+piloting
+rowing
+swimming
+diving
+underwater pose < swimming
+emerging from water
+bathing
+showering < bathing
+toweling off
+drying hair
+brushing hair
+styling hair
+applying makeup
+getting dressed
+undressing
+changing clothes < undressing
+adjusting clothes
+fixing tie < adjusting clothes
+rolling up sleeves < adjusting clothes
+unbuttoning < undressing
+unzipping < undressing
+pulling down < adjusting clothes
+pulling up < adjusting clothes
+lifting skirt < adjusting clothes
+wind lift
+skirt flip < wind lift
+skirt hold
+hat hold
+hair hold
+glasses adjustment < adjusting clothes
+removing glasses < glasses adjustment
+putting on glasses < glasses adjustment
+mask removal
+helmet removal
+glove removal
+shoe removal
+jewelry adjustment < adjusting clothes
+accessory adjustment < adjusting clothes
+cooking pose
+eating pose
+drinking pose
+reading pose
+writing pose
+drawing pose
+painting pose
+typing pose
+gaming pose
+phone pose
+texting pose < phone pose
+calling pose < phone pose
+photographing
+aiming
+shooting < aiming
+drawing weapon
+sheathing weapon
+dual wielding
+weapon over shoulder
+weapon behind back
+weapon at side
+weapon ready
+guarding
+blocking < guarding
+parrying < blocking
+dodging
+evading < dodging
+retreating
+advancing
+charging < advancing
+lunging
+thrusting
+slashing
+stabbing < thrusting
+cleaving < slashing
+smashing
+crushing < smashing
+throwing weapon
+catching
+deflecting
+summoning
+casting spell < summoning
+chanting < casting spell
+channeling energy < casting spell
+powering up
+transforming
+awakening < transforming
+ascending
+descending
+teleporting
+phasing
+fading
+materializing
+dissolving
+regenerating
+healing pose
+blessing
+cursing
+sealing
+unsealing
+activating
+deactivating
+overloading
+self-destructing
+combining
+fusing < combining
+separating
+splitting < separating
+
+# Gaze / Eye Direction
+looking at viewer
+looking away
+looking up
+looking down
+looking to the side < looking away
+looking afar
+eye contact < looking at viewer
+averting eyes < looking away
+sidelong glance < looking to the side
+upward gaze < looking up
+downcast eyes < looking down
+staring
+unfocused eyes
+looking at another
+looking at object
+looking at hand < looking at object
+looking at phone < looking at object
+looking at mirror < looking at object
+looking at sky < looking up
+looking at camera < looking at viewer
+looking through window
+fourth wall break < looking at viewer
+breaking fourth wall < fourth wall break
+knowing look at viewer < looking at viewer
+glancing at viewer < looking at viewer
+peeking
+peering < peeking
+scanning
+searching < scanning
+watching
+observing < watching
+gazing
+contemplating gaze < gazing
+dreamy gaze < gazing
+vacant gaze < unfocused eyes
+thousand-yard stare < vacant gaze
+death stare < staring
+bedroom eyes gaze < bedroom eyes
+come-hither look < seductive
+over-glasses look
+under-glasses look
+
+# Held Objects / Props
+sword
+katana < sword
+rapier < sword
+greatsword < sword
+dual swords < sword
+dagger < sword
+knife < dagger
+axe
+spear
+lance < spear
+halberd < polearm
+polearm
+bow and arrow
+crossbow < bow and arrow
+gun
+pistol < gun
+rifle < gun
+shotgun < gun
+sniper rifle < rifle
+revolver < pistol
+machine gun < gun
+submachine gun < machine gun
+rocket launcher
+cannon
+shield
+staff
+magic staff < staff
+wand < staff
+scepter < staff
+scythe
+hammer
+war hammer < hammer
+mace
+flail < mace
+whip
+trident < spear
+nunchaku
+shuriken
+kunai < dagger
+brass knuckles
+gauntlets
+fan
+war fan < fan
+folding fan < fan
+umbrella
+parasol < umbrella
+book
+open book < book
+scroll
+notebook < book
+pen
+pencil < pen
+quill < pen
+smartphone
+tablet
+laptop
+camera
+microphone
+musical instrument
+guitar < musical instrument
+electric guitar < guitar
+bass guitar < guitar
+violin < musical instrument
+cello < violin
+flute < musical instrument
+trumpet < musical instrument
+saxophone < musical instrument
+piano < musical instrument
+drums < musical instrument
+keyboard instrument < musical instrument
+tambourine < musical instrument
+harmonica < musical instrument
+harp < musical instrument
+accordion < musical instrument
+ukulele < guitar
+food
+drink
+cup
+mug < cup
+teacup < cup
+wine glass < cup
+bottle
+can
+chopsticks
+fork
+spoon
+knife (utensil)
+plate
+bowl
+tray
+bento box < food
+lollipop < candy
+ice cream < food
+cake < food
+candy < food
+apple < food
+bread < food
+rice ball < food
+pocky < candy
+dango < food
+crepe < food
+pizza < food
+ramen < food
+sushi < food
+burger < food
+donut < food
+cookie < food
+chocolate < candy
+popcorn < food
+popsicle < food
+broom
+mop
+bucket
+bag
+handbag < bag
+backpack < bag
+messenger bag < bag
+suitcase < bag
+shopping bag < bag
+tote bag < bag
+duffel bag < bag
+purse < handbag
+wallet
+vinyl bag < bag; vinyl
+transparent vinyl bag < vinyl bag
+key
+keychain
+lantern
+flashlight
+candle
+torch < lantern
+lighter
+match
+cigarette
+pipe
+cigar < cigarette
+balloon
+plush toy
+teddy bear < plush toy
+doll
+figurine < doll
+ball
+soccer ball < ball
+basketball < ball
+baseball < ball
+tennis ball < ball
+volleyball < ball
+cards
+playing cards < cards
+tarot cards < cards
+dice
+chess piece
+board game
+video game controller
+gamepad < video game controller
+joystick < video game controller
+fishing rod
+net
+rope
+chain
+handcuffs
+leash
+flag
+banner < flag
+sign
+placard < sign
+letter
+envelope
+map
+compass
+binoculars
+telescope
+magnifying glass
+hourglass
+clock
+alarm clock < clock
+snow globe
+music box
+jewelry box
+treasure chest
+gift box
+present < gift box
+flower
+bouquet < flower
+single flower < flower
+rose < flower
+sunflower < flower
+cherry blossom < flower
+lily < flower
+lotus < flower
+tulip < flower
+daisy < flower
+carnation < flower
+orchid < flower
+lavender < flower
+poppy < flower
+dandelion < flower
+leaf
+clover < leaf
+four-leaf clover < clover
+wreath
+flower pot
+watering can
+garden tools
+paintbrush
+palette
+easel
+canvas
+sketchbook
+crayon
+marker
+paint
+scissors
+needle
+thread
+yarn
+knitting needles
+sewing machine
+dustpan
+feather duster
+vacuum cleaner
+iron
+spray bottle
+towel
+blanket
+pillow
+cushion < pillow
+stuffed animal < plush toy
+puppet
+marionette < puppet
+mask (prop) < mask
+hand mirror
+comb
+hairbrush < comb
+hair dryer
+perfume bottle
+makeup compact
+lipstick tube
+nail polish
+first aid kit
+syringe
+stethoscope
+thermometer
+pill bottle
+bandage roll
+cane
+walking stick < cane
+crutch
+wheelchair
+skateboard
+surfboard
+snowboard
+ski
+roller skates
+ice skates
+bicycle
+motorcycle
+car
+trophy
+medal < trophy
+certificate
+diploma < certificate
+newspaper
+magazine
+ticket
+coin
+gem
+crystal < gem
+orb
+potion
+vial < potion
+test tube
+beaker
+flask
+cauldron
+mortar and pestle
+globe
+abacus
+calculator
+megaphone
+whistle
+bell
+wind chime
+dreamcatcher
+prayer beads
+rosary < prayer beads
+cross
+amulet
+talisman < amulet
+charm < amulet
+lucky cat
+daruma
+kokeshi
+origami
+paper crane < origami
+paper airplane
+kite
+fireworks
+sparkler < fireworks
+bubble
+soap bubble < bubble
+lightsaber
+beam saber < lightsaber
+energy sword < lightsaber
+plasma rifle < gun
+laser gun < gun
+ray gun < gun
+blaster < gun
+phaser < gun
+portal gun < gun
+gravity gun < gun
+freeze ray < gun
+shrink ray < gun
+growth ray < gun
+transformation wand < wand
+magical girl wand < transformation wand
+star wand < wand
+heart wand < wand
+moon wand < wand
+crystal wand < wand
+fairy wand < wand
+witch broom < broom
+flying broom < witch broom
+enchanted broom < flying broom
+grimoire < book
+spellbook < grimoire
+tome < book
+codex < book
+atlas < book
+encyclopedia < book
+diary < book
+journal < diary
+sketchpad < notebook
+clipboard
+tablet (stone)
+clay tablet < tablet (stone)
+papyrus
+parchment
+wanted poster
+bounty poster < wanted poster
+mission scroll < scroll
+treasure map < map
+star chart < map
+nautical chart < map
+blueprint
+schematic < blueprint
+diagram < blueprint
+technical manual
+instruction manual
+love letter < letter
+death note
+suicide note < death note
+farewell letter < letter
+invitation < letter
+greeting card < letter
+postcard < letter
+photograph (held)
+picture frame
+locket (open) < locket
+music sheet
+score < music sheet
+conductor baton
+tuning fork
+metronome
+pitch pipe
+music player
+vinyl record < music player
+cassette tape < music player
+cd < music player
+headphone jack
+aux cable
+speaker
+amplifier < speaker
+mixing board
+turntable < music player
+dj equipment < turntable; mixing board
+radio
+walkie-talkie < radio
+satellite phone < telephone
+rotary phone < telephone
+telephone
+payphone < telephone
+telegraph
+morse key < telegraph
+semaphore flags
+signal flare
+smoke signal
+carrier pigeon
+messenger bird < carrier pigeon
+familiar (pet)
+black cat < familiar (pet)
+white cat < familiar (pet)
+calico cat < familiar (pet)
+tabby cat < familiar (pet)
+siamese cat < familiar (pet)
+persian cat < familiar (pet)
+scottish fold < familiar (pet)
+munchkin cat < familiar (pet)
+sphynx cat < familiar (pet)
+maine coon < familiar (pet)
+russian blue < familiar (pet)
+british shorthair < familiar (pet)
+norwegian forest cat < familiar (pet)
+ragdoll cat < familiar (pet)
+bengal cat < familiar (pet)
+abyssinian cat < familiar (pet)
+dog (pet)
+shiba inu < dog (pet)
+akita < dog (pet)
+husky < dog (pet)
+german shepherd < dog (pet)
+golden retriever < dog (pet)
+labrador < dog (pet)
+poodle < dog (pet)
+corgi < dog (pet)
+dachshund < dog (pet)
+chihuahua < dog (pet)
+pomeranian < dog (pet)
+bulldog < dog (pet)
+dalmatian < dog (pet)
+border collie < dog (pet)
+samoyed < dog (pet)
+chow chow < dog (pet)
+shih tzu < dog (pet)
+maltese < dog (pet)
+papillon < dog (pet)
+cavalier king charles < dog (pet)
+bird (pet)
+parrot < bird (pet)
+parakeet < bird (pet)
+cockatiel < bird (pet)
+cockatoo < bird (pet)
+lovebird < bird (pet)
+canary < bird (pet)
+finch < bird (pet)
+budgerigar < bird (pet)
+macaw < bird (pet)
+owl (pet) < bird (pet)
+hawk (pet) < bird (pet)
+falcon (pet) < bird (pet)
+eagle (pet) < bird (pet)
+raven (pet) < bird (pet)
+crow (pet) < bird (pet)
+phoenix (pet) < bird (pet)
+rabbit (pet)
+hamster
+guinea pig
+ferret
+chinchilla
+hedgehog
+sugar glider
+mouse (pet)
+rat (pet)
+squirrel (pet)
+fish (pet)
+goldfish < fish (pet)
+betta fish < fish (pet)
+koi < fish (pet)
+tropical fish < fish (pet)
+seahorse < fish (pet)
+turtle
+tortoise < turtle
+gecko
+chameleon < gecko
+iguana
+bearded dragon < iguana
+snake (pet)
+ball python < snake (pet)
+corn snake < snake (pet)
+boa constrictor < snake (pet)
+frog
+toad < frog
+axolotl
+salamander < axolotl
+newt < salamander
+spider (pet)
+tarantula < spider (pet)
+scorpion (pet)
+hermit crab
+horse (companion)
+pony < horse (companion)
+unicorn (companion) < horse (companion)
+pegasus (companion) < horse (companion)
+dragon (companion)
+baby dragon < dragon (companion)
+wyvern (companion) < dragon (companion)
+gryphon (companion)
+phoenix (companion)
+wolf (companion)
+dire wolf < wolf (companion)
+fox (companion)
+arctic fox < fox (companion)
+fennec fox < fox (companion)
+bear (companion)
+panda < bear (companion)
+koala
+deer (companion)
+stag < deer (companion)
+reindeer < deer (companion)
+elk < deer (companion)
+moose < deer (companion)
+lion (companion)
+tiger (companion)
+leopard (companion)
+panther (companion) < leopard (companion)
+cheetah (companion)
+jaguar (companion)
+wolf hound < dog (pet)
+war horse < horse (companion)
+battle mount
+flying mount < battle mount
+swimming mount < battle mount
+mechanical mount < battle mount
+golem mount < battle mount
+elemental mount < battle mount
+spirit mount < battle mount
+shadow mount < spirit mount
+light mount < spirit mount
+fairy companion
+imp companion
+slime companion
+ghost companion
+spirit companion
+elemental companion
+construct companion
+homunculus companion < construct companion
+artificial companion < construct companion
+robot companion < artificial companion
+ai companion < robot companion
+
+# Vehicles / Mounts
+bicycle
+motorcycle
+scooter < motorcycle
+car
+sports car < car
+truck
+bus
+train
+airplane
+helicopter
+spaceship
+boat
+sailboat < boat
+ship < boat
+submarine
+tank (vehicle)
+mecha
+robot
+horse
+dragon mount < dragon (companion)
+broom (flying) < flying broom
+magic carpet
+hoverboard
+jetpack
+chariot
+carriage
+wagon < carriage
+sled
+canoe < boat
+kayak < canoe
+raft < boat
+hot air balloon
+zeppelin < hot air balloon
+rickshaw
+palanquin
+sedan chair < palanquin
+gondola < boat
+ferry < boat
+cruise ship < ship
+battleship < ship
+aircraft carrier < ship
+destroyer < ship
+frigate < ship
+galleon < ship
+pirate ship < galleon
+viking longship < ship
+outrigger < boat
+junk (ship) < ship
+dhow < ship
+sampan < boat
+paddleboard < boat
+jet ski < boat
+speedboat < boat
+yacht < boat
+catamaran < boat
+trimaran < catamaran
+houseboat < boat
+tugboat < boat
+fishing boat < boat
+whaling ship < ship
+research vessel < ship
+icebreaker < ship
+lifeboat < boat
+rubber dinghy < boat
+amphibious vehicle
+hovercraft < amphibious vehicle
+hydrofoil < boat
+seaplane < airplane
+float plane < seaplane
+biplane < airplane
+triplane < airplane
+monoplane < airplane
+fighter jet < airplane
+bomber < airplane
+stealth aircraft < airplane
+transport plane < airplane
+cargo plane < transport plane
+passenger plane < airplane
+private jet < airplane
+glider < airplane
+hang glider < glider
+paraglider < glider
+ultralight < airplane
+autogyro < helicopter
+tiltrotor < helicopter
+osprey < tiltrotor
+vtol < airplane
+space shuttle < spaceship
+space capsule < spaceship
+space station < spaceship
+orbital station < space station
+satellite
+space probe < satellite
+rover
+lander < spaceship
+escape pod < spaceship
+drop pod < escape pod
+dropship < spaceship
+gunship < spaceship
+assault shuttle < dropship
+troop transport < spaceship
+command ship < spaceship
+flagship < command ship
+dreadnought < spaceship
+cruiser < spaceship
+corvette < spaceship
+frigate (space) < spaceship
+destroyer (space) < spaceship
+carrier (space) < spaceship
+mining ship < spaceship
+salvage ship < spaceship
+colony ship < spaceship
+generation ship < colony ship
+ark ship < colony ship
+worldship < colony ship
+dimensional ship < spaceship
+flying fortress < spaceship
+flying castle < flying fortress
+sky fortress < flying fortress
+airship < hot air balloon
+dirigible < airship
+blimp < airship
+war balloon < hot air balloon
+sky whale
+cloud ship < ship
+spirit ship < ship
+ghost ship < spirit ship
+phantom ship < ghost ship
+flying dutchman < ghost ship
+death ship < ghost ship
+hell ship < death ship
+demon ship < ship
+angel ship < ship
+divine chariot < chariot
+solar chariot < divine chariot
+moon chariot < divine chariot
+star chariot < divine chariot
+void ship < spaceship
+warp ship < spaceship
+hyperspace ship < warp ship
+ftl ship < warp ship
+jump ship < warp ship
+gate ship < spaceship
+portal ship < spaceship
+steam train < train
+bullet train < train
+maglev train < train
+monorail < train
+subway < train
+trolley < train
+tram < trolley
+cable car < train
+funicular < train
+mine cart < train
+roller coaster
+ferris wheel
+merry-go-round
+carousel < merry-go-round
+bumper car
+go-kart < car
+race car < car
+formula one < race car
+rally car < race car
+drift car < race car
+muscle car < car
+classic car < car
+vintage car < classic car
+luxury car < car
+limousine < luxury car
+convertible < car
+coupe < car
+sedan < car
+hatchback < car
+station wagon < car
+suv < car
+crossover < suv
+minivan < car
+van < car
+panel van < van
+food truck < truck
+ice cream truck < food truck
+fire truck < truck
+ambulance < truck
+police car < car
+taxi < car
+bus (double-decker) < bus
+school bus < bus
+tour bus < bus
+armored car < car
+apc < armored car
+ifv < apc
+tank (modern) < tank (vehicle)
+tank (ww2) < tank (vehicle)
+tank (ww1) < tank (vehicle)
+self-propelled gun < tank (vehicle)
+rocket launcher vehicle
+missile launcher < rocket launcher vehicle
+anti-aircraft
+artillery
+howitzer < artillery
+mortar carrier < artillery
+engineering vehicle
+bridge layer < engineering vehicle
+mine sweeper < engineering vehicle
+recovery vehicle < engineering vehicle
+command vehicle
+radar vehicle < command vehicle
+communications vehicle < command vehicle
+supply truck < truck
+fuel tanker < truck
+water tanker < truck
+flatbed truck < truck
+dump truck < truck
+cement mixer < truck
+crane truck < truck
+tow truck < truck
+garbage truck < truck
+logging truck < truck
+snow plow < truck
+bulldozer
+excavator
+backhoe < excavator
+front loader < bulldozer
+skid steer < bulldozer
+forklift
+combine harvester
+tractor
+atv
+quad bike < atv
+dirt bike < motorcycle
+motocross bike < dirt bike
+chopper < motorcycle
+cruiser motorcycle < motorcycle
+sport bike < motorcycle
+touring motorcycle < motorcycle
+cafe racer < motorcycle
+bobber < motorcycle
+scrambler < motorcycle
+adventure motorcycle < motorcycle
+sidecar < motorcycle
+moped < motorcycle
+vespa < moped
+segway
+electric scooter < scooter
+penny-farthing < bicycle
+tricycle < bicycle
+tandem bicycle < bicycle
+mountain bike < bicycle
+road bike < bicycle
+bmx < bicycle
+electric bicycle < bicycle
+unicycle < bicycle
+rickshaw bicycle < bicycle
+cargo bike < bicycle
+wheelchair (motorized)
+mobility scooter < wheelchair (motorized)
+golf cart
+utility vehicle
+snowmobile
+jet pack < jetpack
+rocket pack < jetpack
+wing suit
+power armor (vehicle) < power armor
+exo-suit < power armor (vehicle)
+mech suit < mecha
+walking tank < mecha
+spider tank < walking tank
+quadruped mech < mecha
+bipedal mech < mecha
+flying mech < mecha
+transforming mech < mecha
+combining mech < mecha
+super robot < mecha
+real robot < mecha
+gundam type < real robot
+valkyrie type < transforming mech
+labor type < real robot
+knightmare type < real robot
+frame arms type < real robot
+armored core type < real robot
+
+# Settings / Locations
+indoor
+outdoor
+beach < outdoor
+bedroom < indoor
+bathroom < indoor
+kitchen < indoor
+living room < indoor
+dining room < indoor
+classroom < indoor
+library < indoor
+office < indoor
+hospital
+church
+temple
+shrine < temple
+castle
+palace < castle
+dungeon
+cave
+ruins
+tower
+rooftop < outdoor
+balcony < outdoor
+porch < outdoor
+garden < outdoor
+greenhouse < garden
+park < outdoor
+playground < park
+courtyard < outdoor
+alley < outdoor
+street < outdoor
+sidewalk < street
+crosswalk < street
+bridge
+tunnel
+staircase
+hallway < indoor
+elevator < indoor
+city < outdoor
+town < city
+village < town
+suburb < town
+downtown < city
+skyline < city
+skyscraper < building
+building
+house < building
+apartment < building
+mansion < house
+cottage < house
+cabin < house
+hut < cabin
+tent
+campsite < outdoor
+farm < outdoor
+barn < farm
+stable < barn
+windmill
+lighthouse
+harbor < outdoor
+dock < harbor
+pier < dock
+waterfront < harbor
+market
+bazaar < market
+shopping mall < market
+store < market
+cafe < store
+restaurant < store
+bar < store
+pub < bar
+bakery < store
+bookstore < store
+flower shop < store
+arcade
+amusement park
+carnival < amusement park
+circus < amusement park
+theme park < amusement park
+zoo
+aquarium < zoo
+museum
+gallery < museum
+theater
+cinema < theater
+concert hall < theater
+stadium
+arena < stadium
+gym
+dojo < gym
+pool
+swimming pool < pool
+hot spring
+onsen < hot spring
+bath
+sauna < bath
+spa < bath
+train station
+bus stop
+airport
+space station
+laboratory
+factory
+warehouse
+construction site
+junkyard
+parking lot
+gas station
+laundromat
+prison
+courtroom
+embassy
+school
+university < school
+campus < university
+dormitory < school
+infirmary < school
+auditorium < school
+cafeteria < school
+locker room < school
+music room < school
+art room < school
+science lab < school
+computer lab < school
+council room < school
+principal office < school
+clock tower < tower
+bell tower < tower
+observatory < tower
+planetarium
+botanical garden < garden
+hedge maze < garden
+fountain
+statue
+monument
+graveyard
+cemetery < graveyard
+catacombs < graveyard
+sewer
+underground
+subway < underground
+mine < underground
+quarry < mine
+volcano
+island
+peninsula < island
+cliff
+canyon
+gorge < canyon
+valley
+plain
+meadow < plain
+field < plain
+grassland < plain
+savanna < grassland
+prairie < grassland
+tundra
+arctic < tundra
+antarctic < arctic
+desert
+oasis < desert
+sand dunes < desert
+swamp
+marsh < swamp
+wetland < swamp
+bog < swamp
+forest < outdoor
+woods < forest
+jungle < forest
+rainforest < jungle
+bamboo forest < forest
+cherry blossom trees < forest
+autumn forest < forest
+winter forest < forest
+clearing < forest
+glade < clearing
+trail < outdoor
+path < trail
+dirt road < path
+highway < street
+mountain < outdoor
+mountain path < mountain
+mountain peak < mountain
+summit < mountain peak
+hillside < mountain
+slope < hillside
+ridge < mountain
+plateau < mountain
+waterfall
+river
+stream < river
+creek < stream
+brook < creek
+lake
+pond < lake
+lagoon < lake
+bay
+cove < bay
+coast < beach
+shore < coast
+tide pool < shore
+coral reef < underwater
+ocean
+sea < ocean
+deep sea < sea
+underwater
+surface
+riverbank < river
+dam
+canal
+aqueduct < canal
+well
+spring < well
+geyser < spring
+glacier
+iceberg < glacier
+ice cave < cave
+snow field
+ski resort < snow field
+cabin in woods < cabin; forest
+treehouse < house
+floating island < island
+floating city < city
+sky < outdoor
+space < outdoor
+moon surface < space
+alien planet < space
+fantasy world
+dream world < fantasy world
+spirit realm < fantasy world
+cyberpunk city < city
+steampunk city < city
+post-apocalyptic
+wasteland < post-apocalyptic
+battlefield
+throne room < palace
+treasure room < palace
+magic tower < tower
+wizard tower < magic tower
+witch's hut < hut
+dragon's lair < cave
+fairy circle < forest
+enchanted forest < forest
+haunted house < house
+ghost ship < ship
+sunken city < ruins; underwater
+ancient ruins < ruins
+crystal cave < cave
+lava cave < cave
+ice palace < palace
+cloud palace < palace
+underwater palace < palace; underwater
+space colony < space station
+maid cafe < cafe
+cosplay cafe < cafe
+butler cafe < cafe
+cat cafe < cafe
+rabbit cafe < cafe
+owl cafe < cafe
+maid bar < bar
+host club < bar
+hostess club < bar
+karaoke
+internet cafe < cafe
+manga cafe < cafe
+net cafe < internet cafe
+pachinko < arcade
+game center < arcade
+crane game < arcade
+purikura < arcade
+batting cage
+bowling alley
+pool hall
+billiards < pool hall
+dart bar < bar
+sports bar < bar
+izakaya < bar
+ramen shop < restaurant
+soba shop < restaurant
+udon shop < restaurant
+sushi bar < restaurant
+yakitori < restaurant
+yakiniku < restaurant
+takoyaki stand < food stall
+crepe stand < food stall
+taiyaki stand < food stall
+food stall < market
+yatai < food stall
+festival stall < food stall
+night market < market
+flea market < market
+antique shop < store
+pawn shop < store
+weapon shop < store
+armor shop < store
+potion shop < store
+magic shop < store
+guild hall
+adventurer guild < guild hall
+tavern < bar
+inn < hotel
+hotel
+ryokan < inn
+minshuku < inn
+hostel < hotel
+love hotel < hotel
+capsule hotel < hotel
+penthouse < apartment
+loft < apartment
+studio apartment < apartment
+tatami room < indoor
+washitsu < tatami room
+tokonoma < washitsu
+engawa < indoor
+genkan < indoor
+irori < indoor
+kotatsu room < indoor
+tea room < indoor
+ceremony room < indoor
+meditation room < indoor
+prayer room < indoor
+confession booth < church
+baptistery < church
+crypt < graveyard
+ossuary < crypt
+mausoleum < graveyard
+columbarium < mausoleum
+memorial
+war memorial < memorial
+cenotaph < memorial
+obelisk < monument
+pyramid
+ziggurat < pyramid
+step pyramid < pyramid
+mayan temple < temple
+aztec temple < temple
+greek temple < temple
+roman temple < temple
+egyptian temple < temple
+hindu temple < temple
+buddhist temple < temple
+shinto shrine < shrine
+torii gate < shinto shrine
+zen garden < garden
+rock garden < zen garden
+moss garden < garden
+pond garden < garden
+stroll garden < garden
+courtyard garden < garden
+walled garden < garden
+secret garden < garden
+hanging garden < garden
+vertical garden < garden
+rooftop garden < garden
+window garden < garden
+balcony garden < garden
+indoor garden < garden
+winter garden < garden
+conservatory < greenhouse
+orangery < conservatory
+solarium < indoor
+sunroom < solarium
+attic < indoor
+basement < indoor
+cellar < basement
+wine cellar < cellar
+root cellar < cellar
+bomb shelter < basement
+bunker < bomb shelter
+panic room < indoor
+safe room < panic room
+vault
+bank vault < vault
+treasury < vault
+armory
+arsenal < armory
+magazine (weapons) < armory
+barracks
+mess hall < barracks
+war room
+command center < war room
+operations center < command center
+control room < indoor
+bridge (ship) < control room
+cockpit < control room
+engine room < indoor
+cargo hold < indoor
+brig < prison
+quarters < indoor
+captain's cabin < quarters
+admiral's quarters < captain's cabin
+observation deck < indoor
+viewing platform < observation deck
+lookout tower < tower
+watchtower < lookout tower
+guard tower < watchtower
+signal tower < tower
+radio tower < signal tower
+transmission tower < radio tower
+antenna array < transmission tower
+satellite dish < antenna array
+radar station
+weather station < radar station
+research station
+outpost < research station
+forward base < outpost
+military base
+naval base < military base
+air base < military base
+launch pad
+launch site < launch pad
+silo
+missile silo < silo
+nuclear facility
+power plant
+solar farm < power plant
+wind farm < power plant
+hydroelectric dam < power plant
+geothermal plant < power plant
+fusion reactor < power plant
+antimatter facility < power plant
+dimensional gate
+portal chamber < dimensional gate
+summoning chamber
+ritual chamber < summoning chamber
+sacrifice altar
+dark altar < sacrifice altar
+holy altar < sacrifice altar
+prayer altar < sacrifice altar
+offering altar < sacrifice altar
+spirit altar < sacrifice altar
+ancestral hall
+clan hall < ancestral hall
+family shrine < shrine
+personal shrine < shrine
+roadside shrine < shrine
+mountain shrine < shrine
+forest shrine < shrine
+water shrine < shrine
+fire shrine < shrine
+earth shrine < shrine
+wind shrine < shrine
+thunder shrine < shrine
+ice shrine < shrine
+light shrine < shrine
+dark shrine < shrine
+void shrine < shrine
+chaos shrine < shrine
+order shrine < shrine
+time shrine < shrine
+space shrine < shrine
+dimensional shrine < shrine
+interdimensional space
+pocket dimension < interdimensional space
+mirror world < interdimensional space
+shadow realm < interdimensional space
+underworld
+netherworld < underworld
+hell < underworld
+purgatory < underworld
+limbo < purgatory
+heaven
+paradise < heaven
+nirvana < paradise
+valhalla < paradise
+elysium < paradise
+olympus < heaven
+asgard < heaven
+midgard
+jotunheim
+alfheim
+svartalfheim
+muspelheim
+niflheim
+helheim < underworld
+yggdrasil
+world tree < yggdrasil
+cosmic tree < world tree
+celestial realm < heaven
+astral plane
+ethereal plane < astral plane
+material plane
+elemental plane
+shadow plane < astral plane
+feywild
+shadowfell < shadow plane
+far realm
+outer planes
+inner planes < outer planes
+demiplane < pocket dimension
+pocket world < pocket dimension
+bottle world < pocket world
+snow globe world < pocket world
+painting world < pocket world
+book world < pocket world
+game world < pocket world
+simulation < game world
+virtual reality < simulation
+cyberspace < virtual reality
+matrix < cyberspace
+digital world < cyberspace
+data space < digital world
+network < digital world
+internet space < network
+social media world < internet space
+mmorpg world < game world
+dungeon (game) < mmorpg world
+boss room < dungeon (game)
+safe zone < mmorpg world
+spawn point < mmorpg world
+checkpoint < mmorpg world
+save point < checkpoint
+respawn point < spawn point
+tutorial area < mmorpg world
+starting village < mmorpg world
+capital city < city
+free city < city
+port city < city
+mountain city < city
+forest city < city
+desert city < city
+island city < city
+floating city < city
+underwater city < city
+underground city < city
+sky city < city
+cloud city < sky city
+crystal city < city
+magic city < city
+holy city < city
+dark city < city
+demon city < city
+elven city < city
+dwarven city < city
+orcish city < city
+goblin city < city
+undead city < city
+mechanical city < city
+clockwork city < mechanical city
+steam city < mechanical city
+electric city < city
+neon city < city
+holographic city < city
+cyber city < city
+techno city < cyber city
+bio city < city
+organic city < bio city
+living city < organic city
+sentient city < living city
+ancient city < city
+lost city < ancient city
+forbidden city < city
+hidden city < city
+secret city < hidden city
+phantom city < city
+ghost city < phantom city
+cursed city < city
+blessed city < city
+eternal city < city
+timeless city < eternal city
+forgotten city < city
+remembered city < city
+dreaming city < city
+waking city < city
+sleeping city < city
+dead city < city
+dying city < city
+thriving city < city
+war-torn city < city
+siege
+occupied city < city
+liberated city < city
+rebuilt city < city
+new city < city
+old city < city
+inner city < city
+outer city < city
+upper city < city
+lower city < city
+surface city < city
+deep city < city
+city center < city
+city outskirts < city
+city walls < city
+city gates < city walls
+city square < city
+city plaza < city square
+marketplace < market
+grand bazaar < bazaar
+auction house < market
+trade district < city
+merchant quarter < trade district
+noble quarter < city
+slum < city
+shantytown < slum
+favela < slum
+ghetto < slum
+red light district < city
+entertainment district < city
+theater district < entertainment district
+cultural district < city
+industrial district < city
+commercial district < city
+residential district < city
+military district < city
+government district < city
+temple district < city
+academy district < city
+artisan district < city
+port district < city
+warehouse district < city
+garden district < city
+park district < city
+waterfront district < city
+financial district < city
+
+# Time / Atmosphere
+day
+night
+dawn < day
+sunrise < dawn
+morning < day
+noon < day
+afternoon < day
+dusk < night
+sunset < dusk
+twilight < dusk
+midnight < night
+golden hour < sunset
+blue hour < twilight
+overcast
+cloudy < overcast
+partly cloudy < cloudy
+clear sky
+starry sky < night
+moonlit < night
+foggy
+misty < foggy
+hazy < misty
+rainy
+drizzle < rainy
+downpour < rainy
+thunderstorm < rainy
+snowy
+snowfall < snowy
+blizzard < snowfall
+windy
+stormy < windy
+calm
+autumn
+spring
+summer
+winter
+cherry blossom season < spring
+rainy season < rainy
+full moon < moonlit
+crescent moon < moonlit
+new moon < moonlit
+eclipse
+aurora
+northern lights < aurora
+meteor shower
+rainbow
+double rainbow < rainbow
+sunbeam < sunlight
+crepuscular rays < sunbeam
+god rays < crepuscular rays
+lens flare
+bokeh
+light particles
+dust motes < light particles
+floating petals < light particles
+falling leaves < autumn
+falling snow < snowy
+rain drops < rainy
+puddles < rainy
+wet ground < rainy
+frost < winter
+ice crystals < frost
+icicles < frost
+steam
+smoke
+fire light
+candle light < fire light
+lamp light
+neon light < lamp light
+moonlight < moonlit
+starlight < starry sky
+sunlight < day
+shadow play
+silhouette < shadow play
+backlit
+rim light < backlit
+dramatic lighting
+soft lighting
+harsh lighting < dramatic lighting
+ambient lighting < soft lighting
+volumetric lighting
+underwater light
+bioluminescence < underwater light
+phosphorescence < bioluminescence
+fireflies
+lantern light < lamp light
+paper lantern < lantern light
+festival lights < lantern light
+fairy lights < festival lights
+string lights < fairy lights
+christmas lights < string lights
+city lights
+traffic lights < city lights
+headlights
+spotlight
+stage lighting < spotlight
+disco ball < stage lighting
+laser lights < stage lighting
+holographic light
+magical light
+divine light < magical light
+ethereal light < magical light
+ghostly light < ethereal light
+demonic light < magical light
+eldritch light < magical light
+void light < eldritch light
+cosmic light < magical light
+dimensional light < magical light
+
+# Art Style / Mood
+photorealistic
+semi-realistic < photorealistic
+anime style
+chibi < anime style
+super deformed < chibi
+sketch
+line art < sketch
+ink drawing < line art
+watercolor
+oil painting
+digital painting
+pixel art
+cel shading < anime style
+flat color
+monochrome
+sepia tone < monochrome
+noir style < monochrome
+pop art
+art nouveau
+art deco < art nouveau
+ukiyo-e
+sumi-e < ukiyo-e
+impressionist
+expressionist < impressionist
+surreal
+abstract
+minimalist
+detailed
+highly detailed < detailed
+intricate < highly detailed
+ornate < intricate
+elegant
+cute
+cool
+edgy
+dark theme
+light theme
+warm tones
+cool tones
+pastel colors
+vivid colors
+muted colors
+earthy tones < muted colors
+neon colors < vivid colors
+metallic
+glossy
+matte
+textured
+soft
+sharp
+dreamy
+ethereal < dreamy
+mystical < ethereal
+mysterious
+eerie < mysterious
+creepy < eerie
+horror < creepy
+grim < horror
+gritty < grim
+serene
+peaceful < serene
+tranquil < peaceful
+melancholic
+nostalgic < melancholic
+romantic
+whimsical
+playful < whimsical
+energetic < playful
+dynamic < energetic
+intense < dynamic
+dramatic < intense
+epic < dramatic
+heroic < epic
+majestic < heroic
+solemn
+futuristic
+retro
+vintage < retro
+modern
+classical
+medieval < classical
+ancient < medieval
+steampunk
+cyberpunk
+dieselpunk < steampunk
+solarpunk < cyberpunk
+post-apocalyptic
+sci-fi
+fantasy
+dark fantasy < fantasy
+high fantasy < fantasy
+fairy tale < fantasy
+mythological < fantasy
+historical
+slice of life
+action
+suspense < action

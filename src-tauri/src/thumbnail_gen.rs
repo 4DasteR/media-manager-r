@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::fs::File;
 use std::io;
-use std::io::{BufReader};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 

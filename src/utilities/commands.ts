@@ -107,6 +107,16 @@ export const getTagsLike = (like: string): Promise<Tag[]> => invoke('get_tags_li
 export const getTagsWithCount = (): Promise<Record<string, number>> =>
     invoke('get_tags_with_count')
 
+export const getTagsWithCountPaged = (
+    pageNum: number,
+    pageSize: number,
+    search?: string,
+): Promise<Record<string, number>> =>
+    invoke('get_tags_with_count_paged', {pageNum, pageSize, search: search || null})
+
+export const getTotalTagsCount = (search?: string): Promise<number> =>
+    invoke('get_total_tags_count', {search: search || null})
+
 export const addTag = (tag: string): Promise<Result<null>> =>
     invokeWithResult("add_tag", {tag})
 

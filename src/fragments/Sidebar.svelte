@@ -1,28 +1,28 @@
 <script lang="ts">
     import '../global.scss'
-    import {galleryState, isHidden, resetFilter, view} from "../stores/general.svelte.js";
+    import {galleryState, resetFilter, sidebar, view} from "../stores/general.svelte";
 
     const resetPage = () => {
-        if (view.isGallery()) {
+        if (view.isGallery) {
             galleryState.pageNum = 1
             resetFilter()
         }
     }
 </script>
 
-<div id="sidebar-wrapper" class:hidden={isHidden()}>
+<div id="sidebar-wrapper" class:hidden={sidebar.isHidden}>
     <div id="sidebar">
         <nav>
-            <a href="/" class="sidebar-btn" id="gallery-btn" class:selected={view.isGallery()} onclick={resetPage}>
+            <a href="/" class="sidebar-btn" id="gallery-btn" class:selected={view.isGallery} onclick={resetPage}>
                 <img src="/assets/sidebar/all.svg" alt="all"/>
             </a>
-            <a href="/tags" class="sidebar-btn" id="tags-btn" class:selected={view.isTags()}>
+            <a href="/tags" class="sidebar-btn" id="tags-btn" class:selected={view.isTags}>
                 <img src="/assets/sidebar/tags.svg" alt="tag"/>
             </a>
-            <a class="sidebar-btn" id="containers-btn" class:selected={view.isContainers()}>
+            <a class="sidebar-btn" id="containers-btn" class:selected={view.isContainers}>
                 <img src="/assets/sidebar/containers.svg" alt="container"/>
             </a>
-            <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings()}>
+            <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings}>
                 <img src="/assets/sidebar/settings.svg" alt="set"/>
             </a>
         </nav>

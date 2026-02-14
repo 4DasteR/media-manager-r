@@ -86,6 +86,8 @@ pub fn run() {
             remove_tag_from_file,
             move_file,
             delete_file,
+            get_tags_with_count_paged,
+            get_total_tags_count,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,0 +1,10 @@
+export const TAG_LAYOUT = {
+    TAG_WIDTH: 120,
+    TAG_HEIGHT: 40,
+    CONTROLS_HEIGHT: 80,
+    PAGE_CONTROLS_HEIGHT: 60,
+    GAP: 16,
+    MIN_PAGE_SIZE: 150,
+    MAX_PAGE_SIZE: 350,
+    DEBOUNCE_MS: 150,
+} as const

@@ -142,8 +142,7 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
                  PRAGMA synchronous = NORMAL;
                  PRAGMA temp_store = MEMORY;
                  PRAGMA cache_size = -64000;
-                 PRAGMA foreign_keys = ON;
-                 PRAGMA mmap_size = 30000000000;",
+                 PRAGMA foreign_keys = ON;",
         )
     });
 
@@ -152,7 +151,7 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
 
     conn.execute_batch(
         "BEGIN;
-            CREATE TABLE IF NOT EXISTS files (
+        CREATE TABLE IF NOT EXISTS files (
             id INTEGER PRIMARY KEY,
             path TEXT UNIQUE NOT NULL,
             hash TEXT NOT NULL,
@@ -170,6 +169,14 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
             id INTEGER PRIMARY KEY,
             name TEXT UNIQUE NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS tags_relationships (
+            child_id INTEGER NOT NULL,
+            parent_id INTEGER NOT NULL,
+            PRIMARY KEY (child_id, parent_id),
+            FOREIGN KEY (child_id) REFERENCES tags (id) ON UPDATE CASCADE ON DELETE CASCADE,
+            FOREIGN KEY (parent_id) REFERENCES tags (id) ON UPDATE CASCADE ON DELETE CASCADE,
+            CHECK (child_id <> parent_id)
+        );
         CREATE TABLE IF NOT EXISTS files_tags (
             file_id INTEGER NOT NULL,
             tag_id INTEGER NOT NULL,
@@ -180,6 +187,7 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
         CREATE INDEX IF NOT EXISTS idx_file_hash ON files (hash);
         CREATE INDEX IF NOT EXISTS idx_file_modified_at ON files (modified_at);
         CREATE INDEX IF NOT EXISTS idx_file_size ON files (size);
+        CREATE INDEX IF NOT EXISTS idx_files_tags_tag_id ON files_tags (tag_id);
         COMMIT;",
     )?;
 

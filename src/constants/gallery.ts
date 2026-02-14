@@ -14,4 +14,4 @@ export const LAYOUT = {
     DEBOUNCE_MS: 150,
 } as const
 
-export const CACHE_LIMIT = 200
+export const FILTER_PREFIXES = {tag: '$tag:', ext: '$ext:'} as const

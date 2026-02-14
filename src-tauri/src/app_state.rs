@@ -4,7 +4,7 @@ use crate::file_watcher::FileWatcherManager;
 use crate::tags_operations::Tag;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::types::Value;
-use rusqlite::{params, params_from_iter, ToSql};
+use rusqlite::{params, params_from_iter};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -23,7 +23,7 @@ pub enum StateError {
 
 impl<T> From<PoisonError<T>> for StateError {
     fn from(err: PoisonError<T>) -> Self {
-        StateError::Poison(err.to_string())
+        Self::Poison(err.to_string())
     }
 }
 
@@ -70,25 +70,31 @@ impl FileFilter {
     pub fn is_active(&self) -> bool {
         let all_media = self.image && self.video && self.audio;
         !all_media
-            || self.names.as_ref().is_some_and(|n| !n.is_empty())
-            || self.tags.as_ref().is_some_and(|t| !t.is_empty())
-            || self.extensions.as_ref().is_some_and(|e| !e.is_empty())
+            || self.has_values(|f| &f.names)
+            || self.has_values(|f| &f.tags)
+            || self.has_values(|f| &f.extensions)
     }
 
     pub fn to_sql(&self) -> (String, Vec<Value>) {
-        let mut conditions = Vec::with_capacity(5);
-        let mut params = Vec::with_capacity(10);
+        let mut conditions = Vec::new();
+        let mut params = Vec::new();
 
         self.push_media_type_filter(&mut conditions, &mut params);
         self.push_extension_filter(&mut conditions, &mut params);
         self.push_name_filter(&mut conditions, &mut params);
         self.push_tag_filter(&mut conditions, &mut params);
 
-        if conditions.is_empty() {
-            (String::new(), params)
+        let clause = if conditions.is_empty() {
+            String::new()
         } else {
-            (format!("WHERE {}", conditions.join(" AND ")), params)
-        }
+            format!("WHERE {}", conditions.join(" AND "))
+        };
+
+        (clause, params)
+    }
+
+    fn has_values<F: Fn(&Self) -> &Option<Vec<String>>>(&self, field: F) -> bool {
+        field(self).as_ref().is_some_and(|v| !v.is_empty())
     }
 
     fn push_media_type_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
@@ -98,80 +104,73 @@ impl FileFilter {
             (self.audio, "audio"),
         ]
         .into_iter()
-        .filter(|(enabled, _)| *enabled)
-        .map(|(_, name)| name)
+        .filter_map(|(enabled, name)| enabled.then_some(name))
         .collect();
 
         if types.is_empty() || types.len() == 3 {
             return;
         }
 
-        let placeholders = vec!["?"; types.len()].join(", ");
-        conditions.push(format!("media_type IN ({})", placeholders));
-
-        params.extend(types.into_iter().map(|t| t.to_string().into()));
+        let placeholders = placeholders(types.len());
+        conditions.push(format!("media_type IN ({placeholders})"));
+        params.extend(types.into_iter().map(|t| Value::from(t.to_string())));
     }
 
     fn push_extension_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
-        let Some(extensions) = &self.extensions else {
+        let Some(extensions) = self.extensions.as_ref().filter(|v| !v.is_empty()) else {
             return;
         };
-        if extensions.is_empty() {
-            return;
-        }
 
-        let placeholders = vec!["?"; extensions.len()].join(", ");
-        conditions.push(format!("extension IN ({})", placeholders));
-
+        let ph = placeholders(extensions.len());
+        conditions.push(format!("extension IN ({ph})"));
         params.extend(extensions.iter().cloned().map(Value::from));
     }
 
     fn push_name_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
-        let Some(names) = &self.names else { return };
-        if names.is_empty() {
+        let Some(names) = self.names.as_ref().filter(|n| !n.is_empty()) else {
             return;
-        }
+        };
 
-        let clauses = vec!["path LIKE '%' || ? || '%'"; names.len()].join(" OR ");
-        conditions.push(format!("({})", clauses));
+        let clauses: Vec<_> = names
+            .iter()
+            .map(|name| {
+                params.push(Value::from(name.clone()));
+                "path LIKE '%' || ? || '%'".to_string()
+            })
+            .collect();
 
-        params.extend(names.iter().cloned().map(Value::from));
+        conditions.push(format!("({})", clauses.join(" OR ")));
     }
 
     fn push_tag_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
-        let Some(tags) = &self.tags else { return };
-        if tags.is_empty() {
+        let Some(tags) = self.tags.as_ref().filter(|t| !t.is_empty()) else {
             return;
-        }
+        };
 
         for tag in tags {
             let match_clause = Self::tag_match_clause(tag, params);
-
             conditions.push(format!(
                 "EXISTS (
                     SELECT 1
                     FROM files_tags ft
                     INNER JOIN tags t ON ft.tag_id = t.id
-                    WHERE ft.file_id = f.id AND {}
-                )",
-                match_clause
+                    WHERE ft.file_id = f.id AND {match_clause}
+                )"
             ));
         }
     }
 
     fn tag_match_clause(tag: &str, params: &mut Vec<Value>) -> &'static str {
-        let starts = tag.starts_with('*');
-        let ends = tag.ends_with('*');
         let trimmed = tag.trim_matches('*');
 
         if trimmed.is_empty() {
-            params.push(tag.to_string().into());
+            params.push(Value::from(tag.to_string()));
             return "t.name = ?";
         }
 
-        params.push(trimmed.to_string().into());
+        params.push(Value::from(trimmed.to_string()));
 
-        match (starts, ends) {
+        match (tag.starts_with('*'), tag.ends_with('*')) {
             (true, true) => "t.name LIKE '%' || ? || '%'",
             (true, false) => "t.name LIKE '%' || ?",
             (false, true) => "t.name LIKE ? || '%'",
@@ -180,20 +179,40 @@ impl FileFilter {
     }
 }
 
+fn placeholders(n: usize) -> String {
+    vec!["?"; n].join(", ")
+}
+
+struct SearchClause<'a>(Option<&'a str>);
+
+impl<'a> SearchClause<'a> {
+    fn new(search: Option<&'a str>) -> Self {
+        Self(search.filter(|s| !s.is_empty()))
+    }
+
+    fn as_sql_str(&self) -> &'static str {
+        if self.0.is_some() {
+            "WHERE name LIKE '%' || ? || '%'"
+        } else {
+            ""
+        }
+    }
+}
+
 impl AppState {
     const FILE_WITH_TAGS_SELECT: &'static str = "
         SELECT
-                f.id, path, hash, media_type, mime_type, size,
-                extension, width, height, duration, created_at, modified_at,
-                GROUP_CONCAT(name, '\x1F') as tag_names
-            FROM files f
-            LEFT JOIN files_tags ft ON f.id = ft.file_id
-            LEFT JOIN tags t ON ft.tag_id = t.id
+            f.id, path, hash, media_type, mime_type, size,
+            extension, width, height, duration, created_at, modified_at,
+            GROUP_CONCAT(name, '\x1F') as tag_names
+        FROM files f
+        LEFT JOIN files_tags ft ON f.id = ft.file_id
+        LEFT JOIN tags t ON ft.tag_id = t.id
     ";
 
     fn map_file_row(row: &rusqlite::Row) -> rusqlite::Result<FileMetadataWithTags> {
-        let tag_names: Option<String> = row.get(12)?;
-        let tags = tag_names
+        let tags: Vec<String> = row
+            .get::<_, Option<String>>(12)?
             .map(|names| names.split('\x1F').map(String::from).collect())
             .unwrap_or_default();
 
@@ -223,19 +242,30 @@ impl AppState {
         })
     }
 
+    fn collect_query<T, P, F>(
+        &self,
+        query: &str,
+        params: P,
+        map_fn: F,
+    ) -> Result<Vec<T>, StateError>
+    where
+        P: rusqlite::Params,
+        F: FnMut(&rusqlite::Row) -> rusqlite::Result<T>,
+    {
+        let conn = self.pool.get()?;
+        let mut stmt = conn.prepare_cached(query)?;
+        let rows = stmt
+            .query_map(params, map_fn)?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     pub fn get_all_paths_hashes_and_types(
         &self,
     ) -> Result<Vec<(String, String, MediaType)>, StateError> {
-        let conn = self.pool.get()?;
-        let query = "SELECT path, hash, media_type FROM files";
-
-        let mut stmt = conn.prepare_cached(query)?;
-        let paths_iter =
-            stmt.query_map(params![], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
-
-        let paths = paths_iter.collect::<rusqlite::Result<_>>()?;
-
-        Ok(paths)
+        self.collect_query("SELECT path, hash, media_type FROM files", [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
     }
 
     pub fn get_page(
@@ -246,39 +276,30 @@ impl AppState {
         file_filter: FileFilter,
     ) -> Result<Vec<FileMetadataWithTags>, StateError> {
         let offset = page_num.saturating_sub(1) * page_size;
-        let conn = self.pool.get()?;
 
         let (where_clause, mut filter_params) = file_filter.to_sql();
 
         let query = format!(
-            "{} {} GROUP BY f.id ORDER BY {} LIMIT ? OFFSET ?",
+            "{} {where_clause} GROUP BY f.id ORDER BY {} LIMIT ? OFFSET ?",
             Self::FILE_WITH_TAGS_SELECT,
-            where_clause,
-            sort_option.as_sql_str()
+            sort_option.as_sql_str(),
         );
 
-        filter_params.push((page_size as i64).into());
-        filter_params.push((offset as i64).into());
+        filter_params.push(Value::from(page_size as i64));
+        filter_params.push(Value::from(offset as i64));
 
-        let mut stmt = conn.prepare_cached(&query)?;
-
-        let files_iter = stmt.query_map(params_from_iter(&filter_params), Self::map_file_row)?;
-
-        let files = files_iter.collect::<rusqlite::Result<_>>()?;
-        Ok(files)
+        self.collect_query(&query, params_from_iter(&filter_params), Self::map_file_row)
     }
 
     pub fn get_file(&self, file_id: u64) -> Result<FileMetadataWithTags, StateError> {
         let conn = self.pool.get()?;
-
         let query = format!(
             "{} WHERE f.id = ? GROUP BY f.id",
             Self::FILE_WITH_TAGS_SELECT
         );
 
         let mut stmt = conn.prepare_cached(&query)?;
-        let file = stmt.query_row(params![file_id], Self::map_file_row)?;
-        Ok(file)
+        Ok(stmt.query_row([file_id], Self::map_file_row)?)
     }
 
     pub fn get_files_total_count(
@@ -286,47 +307,87 @@ impl AppState {
         file_filter: FileFilter,
     ) -> Result<(u64, bool), StateError> {
         let conn = self.pool.get()?;
-        let (where_clause, filter_params) = &file_filter.to_sql();
-        let query = format!("SELECT COUNT(*) FROM files f {}", where_clause);
+        let (where_clause, filter_params) = file_filter.to_sql();
+        let query = format!("SELECT COUNT(*) FROM files f {where_clause}");
 
         let mut stmt = conn.prepare_cached(&query)?;
-        let count: u64 = stmt.query_row(params_from_iter(filter_params), |row| row.get(0))?;
+        let count: u64 = stmt.query_row(params_from_iter(&filter_params), |row| row.get(0))?;
 
         Ok((count, file_filter.is_active()))
     }
 
     pub fn get_tags(&self) -> Result<Vec<Tag>, StateError> {
-        let conn = self.pool.get()?;
-        let mut stmt = conn.prepare_cached("SELECT id, name FROM tags ORDER BY name ASC")?;
-        let tags_iter = stmt.query_map([], Self::map_tag_row)?;
-
-        let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
-        Ok(tags)
+        self.collect_query(
+            "SELECT id, name FROM tags ORDER BY name ASC",
+            [],
+            Self::map_tag_row,
+        )
     }
 
     pub fn get_tags_like_limit(&self, like: &str, limit: u64) -> Result<Vec<Tag>, StateError> {
-        let conn = self.pool.get()?;
-        let mut stmt = conn.prepare_cached(
-            "SELECT id, name FROM tags WHERE name LIKE '%' || ? || '%' ORDER BY name ASC LIMIT ? ",
-        )?;
-        let tags_iter = stmt.query_map(params![like, limit], Self::map_tag_row)?;
-
-        let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
-        Ok(tags)
+        self.collect_query(
+            "SELECT id, name FROM tags WHERE name LIKE '%' || ? || '%' ORDER BY name ASC LIMIT ?",
+            params![like, limit],
+            Self::map_tag_row,
+        )
     }
 
     pub fn get_tags_with_count(&self) -> Result<HashMap<String, u64>, StateError> {
-        let conn = self.pool.get()?;
-        let mut stmt = conn.prepare_cached(
+        let rows = self.collect_query(
             "SELECT name, COUNT(tag_id)
-                FROM tags
-                LEFT JOIN files_tags ON tag_id = id
-                GROUP BY name
-                ORDER BY name ASC LIMIT 100",
+             FROM tags
+             LEFT JOIN files_tags ON tag_id = id
+             GROUP BY name
+             ORDER BY name ASC
+             LIMIT 100",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        let tags_iter = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
 
-        let tags = tags_iter.collect::<rusqlite::Result<_>>()?;
-        Ok(tags)
+        Ok(rows.into_iter().collect())
+    }
+
+    pub fn get_tags_with_count_paged(
+        &self,
+        page_num: usize,
+        page_size: usize,
+        search: Option<&str>,
+    ) -> Result<HashMap<String, u64>, StateError> {
+        let offset = page_num.saturating_sub(1) * page_size;
+        let search = SearchClause::new(search);
+
+        let query = format!(
+            "SELECT name, COUNT(tag_id)
+             FROM tags
+             LEFT JOIN files_tags ON tag_id = id
+             {}
+             GROUP BY name
+             ORDER BY name COLLATE NOCASE ASC
+             LIMIT ? OFFSET ?",
+            search.as_sql_str()
+        );
+
+        let mapper = |row: &rusqlite::Row| Ok((row.get::<_, String>(0)?, row.get::<_, u64>(1)?));
+
+        let rows: Vec<(String, u64)> = match search.0 {
+            Some(s) => self.collect_query(&query, params![s, page_size, offset], mapper)?,
+            None => self.collect_query(&query, [page_size, offset], mapper)?,
+        };
+
+        Ok(rows.into_iter().collect())
+    }
+
+    pub fn get_total_tags_count(&self, search: Option<&str>) -> Result<u64, StateError> {
+        let conn = self.pool.get()?;
+        let search = SearchClause::new(search);
+
+        let query = format!("SELECT COUNT(*) FROM tags {}", search.as_sql_str());
+        let mut stmt = conn.prepare_cached(&query)?;
+        let count: u64 = match search.0 {
+            Some(s) => stmt.query_row([s], |row| row.get(0)),
+            None => stmt.query_row([], |row| row.get(0)),
+        }?;
+
+        Ok(count)
     }
 }

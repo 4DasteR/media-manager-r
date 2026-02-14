@@ -114,3 +114,10 @@ export interface FileFilter {
     tags?: string[]
     extensions?: string[]
 }
+
+export interface TagsState {
+    pageNum: number
+    pageSize: number
+    columns: number
+    rows: number
+}

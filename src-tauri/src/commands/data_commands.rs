@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager};
 
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
-const MAX_IPC_FILE_SIZE: u64 = 10 * 1024 * 1024;
+const MAX_IPC_FILE_SIZE: u64 = 2 * 1024 * 1024;
 
 #[tauri::command]
 pub fn get_page(
@@ -68,6 +68,23 @@ pub fn get_tags_like(state: tauri::State<AppState>, like: String) -> Vec<Tag> {
 #[tauri::command]
 pub fn get_tags_with_count(state: tauri::State<AppState>) -> HashMap<String, u64> {
     state.get_tags_with_count().unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_tags_with_count_paged(
+    state: tauri::State<AppState>,
+    page_num: usize,
+    page_size: usize,
+    search: Option<String>,
+) -> HashMap<String, u64> {
+    state
+        .get_tags_with_count_paged(page_num, page_size, search.as_deref())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_total_tags_count(state: tauri::State<AppState>, search: Option<String>) -> u64 {
+    state.get_total_tags_count(search.as_deref()).unwrap_or(0)
 }
 
 #[tauri::command]

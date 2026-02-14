@@ -1,14 +1,19 @@
-import type {FileFilter, GalleryState, ViewMode} from "../constants/types";
+import type {GalleryState, TagsState, ViewMode} from "../constants/types"
+import {FILTER_PREFIXES} from "../constants/gallery"
 
 let hideSidebar: boolean = $state(false)
-export const flipHideSidebarSwitch = () => {
-    hideSidebar = !hideSidebar
+export const sidebar = {
+    get isHidden() {
+        return hideSidebar
+    },
+    toggle() {
+        hideSidebar = !hideSidebar
+    },
 }
-export const isHidden = () => hideSidebar
 
 export const syncState = $state({
     isSynced: false
-});
+})
 
 export const galleryState: GalleryState = $state({
     pageNum: 1,
@@ -21,75 +26,96 @@ export const galleryState: GalleryState = $state({
     filterContent: ''
 })
 
+export const tagsState: TagsState = $state({
+    pageNum: 1,
+    pageSize: 150,
+    columns: 0,
+    rows: 0,
+})
+
 export const resetFilter = () => {
     galleryState.filterContent = ''
     galleryState.fileFilter = {image: true, video: true, audio: true}
 }
 
 export const filterToggle = (type: 'image' | 'video' | 'audio') => {
-    if (!galleryState.fileFilter[type]) {
-        galleryState.fileFilter[type] = true;
-        return;
+    const filter = galleryState.fileFilter
+
+    if (!filter[type]) {
+        filter[type] = true
+        return
     }
 
-    const activeCount = (galleryState.fileFilter.image ? 1 : 0) + (galleryState.fileFilter.video ? 1 : 0) + (galleryState.fileFilter.audio ? 1 : 0);
+    const activeCount = [filter.image, filter.video, filter.audio]
+        .filter(Boolean).length
 
     if (activeCount > 1) {
-        galleryState.fileFilter[type] = false;
+        filter[type] = false
     }
 }
 
 export const convertIntoFilter = (filterString?: string) => {
-    if (!filterString || filterString.length === 0) {
-        delete galleryState.fileFilter.names
-        delete galleryState.fileFilter.tags
-        delete galleryState.fileFilter.extensions
-        return
-    }
+    const filter = galleryState.fileFilter
+
+    delete filter.names
+    delete filter.tags
+    delete filter.extensions
+
+    if (!filterString?.length) return
 
     const names: string[] = []
     const tags: string[] = []
     const extensions: string[] = []
 
-    filterString.split(';').forEach((part) => {
+    for (const part of filterString.split(';')) {
         const segment = part.trim()
-        if (!segment) return
+        if (!segment) continue
 
-        if (segment.startsWith('$tag:')) {
-            const value = segment.slice('$tag:'.length).trim()
+        if (segment.startsWith(FILTER_PREFIXES.tag)) {
+            const value = segment.slice(FILTER_PREFIXES.tag.length).trim()
             if (value) tags.push(value)
-        } else if (segment.startsWith('$ext:')) {
-            const value = segment.slice('$ext:'.length).trim()
+        } else if (segment.startsWith(FILTER_PREFIXES.ext)) {
+            const value = segment.slice(FILTER_PREFIXES.ext.length).trim()
             if (value) extensions.push(value)
-        } else names.push(segment)
-    })
+        } else {
+            names.push(segment)
+        }
+    }
 
-    if (names.length > 0) galleryState.fileFilter.names = names
-    if (tags.length > 0) galleryState.fileFilter.tags = tags
-    if (extensions.length > 0) galleryState.fileFilter.extensions = extensions
+    if (names.length) filter.names = names
+    if (tags.length) filter.tags = tags
+    if (extensions.length) filter.extensions = extensions
 }
 
 let viewMode: ViewMode = $state('gallery')
 
 export const view = {
-    isGallery: () => viewMode === 'gallery',
-    isTags: () => viewMode === 'tags',
-    isSettings: () => viewMode === 'settings',
-    isContainers: () => viewMode === 'containers',
+    get isGallery() {
+        return viewMode === 'gallery'
+    },
+    get isTags() {
+        return viewMode === 'tags'
+    },
+    get isSettings() {
+        return viewMode === 'settings'
+    },
+    get isContainers() {
+        return viewMode === 'containers'
+    },
 
-    setGallery: () => {
+    setGallery() {
         viewMode = 'gallery'
     },
-    setTags: () => {
+    setTags() {
         viewMode = 'tags'
     },
-    setContainers: () => {
+    setContainers() {
         viewMode = 'containers'
     },
-    setSettings: () => {
+    setSettings() {
         viewMode = 'settings'
     },
-    clear: () => {
+    clear() {
         viewMode = null
     },
 }

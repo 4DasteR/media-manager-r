@@ -1,9 +1,9 @@
 <script lang="ts">
     import '../global.scss'
-    import {flipHideSidebarSwitch, galleryState, resetFilter, view} from "../stores/general.svelte.js";
+    import {sidebar, galleryState, resetFilter, view} from "../stores/general.svelte";
 
     const resetPage = () => {
-        if (view.isGallery()) {
+        if (view.isGallery) {
             galleryState.pageNum = 1
             resetFilter()
         }
@@ -12,7 +12,7 @@
 
 <div id="menuMain">
     <div id="logo">
-        <button onclick={flipHideSidebarSwitch}>
+        <button onclick={sidebar.toggle}>
             <img src="/assets/menu.svg" alt="-">
         </button>
     </div>
