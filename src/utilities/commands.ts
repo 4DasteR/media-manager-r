@@ -1,15 +1,13 @@
 import {invoke} from "@tauri-apps/api/core"
 import type {
     ApplicationError,
-    AudioFile, FileFilter, FilesCountResult,
-    ImageFile,
-    MediaFile,
-    MediaFileRaw,
+    FileFilter, FilesCountResult,
+    MediaFile, MediaFileExtended,
+    MediaFileRaw, MediaFileExtendedRaw,
     Result,
     Settings,
     SortOption,
     Tag,
-    VideoFile,
 } from "../constants/types"
 
 const invokeWithResult = async <T>(
@@ -24,7 +22,9 @@ const invokeWithResult = async <T>(
     }
 }
 
-const mapRawFile = (r: MediaFileRaw) => {
+function mapRawFile(r: MediaFileExtendedRaw): MediaFileExtended
+function mapRawFile(r: MediaFileRaw): MediaFile
+function mapRawFile(r: MediaFileRaw | MediaFileExtendedRaw): MediaFile | MediaFileExtended {
     const base = {
         file_id: r.file_id,
         path: r.path,
@@ -35,6 +35,10 @@ const mapRawFile = (r: MediaFileRaw) => {
         tags: r.tags.toSorted(),
         created_at: new Date(r.created_at * 1000),
         modified_at: new Date(r.modified_at * 1000),
+        ...('favorited' in r && {
+            favorited: r.favorited,
+            containers: r.containers,
+        }),
     }
 
     switch (r.media_type) {
@@ -44,13 +48,13 @@ const mapRawFile = (r: MediaFileRaw) => {
                 media_type: "image" as const,
                 width: r.width,
                 height: r.height,
-            } as ImageFile
+            }
         case "audio":
             return {
                 ...base,
                 media_type: "audio" as const,
                 duration: r.duration,
-            } as AudioFile
+            }
         case "video":
             return {
                 ...base,
@@ -58,7 +62,7 @@ const mapRawFile = (r: MediaFileRaw) => {
                 width: r.width,
                 height: r.height,
                 duration: r.duration,
-            } as VideoFile
+            }
         default:
             throw new Error(`Unknown media type: ${r.media_type}`)
     }
@@ -80,8 +84,8 @@ export const getPage = async (
     return raw.map(mapRawFile)
 }
 
-export const getFile = async (fileId: number): Promise<Result<MediaFile>> => {
-    const result = await invokeWithResult<MediaFileRaw>('get_file', {fileId})
+export const getFile = async (fileId: number): Promise<Result<MediaFileExtended>> => {
+    const result = await invokeWithResult<MediaFileExtendedRaw>('get_file', {fileId})
 
     if (result.success) {
         try {
@@ -94,18 +98,13 @@ export const getFile = async (fileId: number): Promise<Result<MediaFile>> => {
         }
     }
 
-    return result as Result<MediaFile>
+    return result as Result<MediaFileExtended>
 }
 
 export const getAdditionalData = async (fileFilter: FileFilter): Promise<Result<FilesCountResult>> =>
     invokeWithResult("get_additional_data", {fileFilter})
 
-export const getTags = (): Promise<Tag[]> => invoke("get_tags")
-
-export const getTagsLike = (like: string): Promise<Tag[]> => invoke('get_tags_like', {like})
-
-export const getTagsWithCount = (): Promise<Record<string, number>> =>
-    invoke('get_tags_with_count')
+export const getTagsLike = (like: string, limit?: number): Promise<Tag[]> => invoke('get_tags_like', {like, limit})
 
 export const getTagsWithCountPaged = (
     pageNum: number,
@@ -126,8 +125,14 @@ export const deleteTag = (tag: string): Promise<Result<null>> =>
 export const addTagToFile = (fileId: number, tagId: number): Promise<Result<null>> =>
     invokeWithResult('add_tag_to_file', {fileId, tagId})
 
+export const importTagsToFile = (fileId: number, importPath: string): Promise<Result<null>> =>
+    invokeWithResult('import_tags_to_file', {fileId, importPath})
+
 export const removeTagFromFile = (fileId: number, tagId: number): Promise<Result<null>> =>
     invokeWithResult('remove_tag_from_file', {fileId, tagId})
+
+export const flipFileFavorited = (fileId: number, isFavorited: boolean): Promise<Result<null>> =>
+    invokeWithResult('flip_file_favorited', {fileId, isFavorited})
 
 export const startSync = (): Promise<Result<null>> =>
     invokeWithResult("start_sync")
@@ -143,12 +148,6 @@ export const updateSettings = (
         directories,
         thumbnailsDir,
     })
-
-export const thumbnailExists = (hash: string): Promise<Result<boolean>> =>
-    invokeWithResult("thumbnail_exists", {hash})
-
-export const thumbnailsExist = (hashes: string[]): Promise<Result<Record<string, boolean>>> =>
-    invokeWithResult("thumbnails_exist", {hashes})
 
 export const syncThumbnails = (): Promise<Result<null>> =>
     invokeWithResult("sync_thumbnails")

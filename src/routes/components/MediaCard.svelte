@@ -74,6 +74,7 @@
         galleryState.filterContent = `$${prefix}:${value}`
         convertIntoFilter(galleryState.filterContent)
         galleryState.filterExpanded = true
+        galleryState.pageNum = 1
     }
 </script>
 

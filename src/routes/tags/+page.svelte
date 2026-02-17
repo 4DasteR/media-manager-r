@@ -2,7 +2,7 @@
     import Menu from "../../fragments/Menu.svelte";
     import Sidebar from "../../fragments/Sidebar.svelte";
     import {onMount} from "svelte";
-    import {goto} from "\$app/navigation";
+    import {goto} from "$app/navigation";
     import {view, tagsState, convertIntoFilter, galleryState} from "../../stores/general.svelte";
     import {addTag, getTagsWithCountPaged, getTotalTagsCount} from "../../utilities/commands";
     import {upperFirstLetterInWords, createDebounce} from "../../utilities/util";
@@ -223,65 +223,68 @@
     <main>
         <Sidebar/>
         <div id="content" bind:this={contentDiv}>
-            <div class="tags-controls">
-                <span class="tag-total">{activeSearch ? 'Filtered' : 'All tags'} ({totalTags})</span>
-                <div class="field">
-                    <input type="search" placeholder="Search tags..." bind:value={searchValue}
-                           onkeydown={handleSearchKeydown} oninput={handleSearchInput}>
-                    <button onclick={applySearch}><img src="/assets/search.svg" alt="s"></button>
-                </div>
-                <div class="field">
-                    <input type="text" bind:value={newTagValue} placeholder="New tag...">
-                    <button onclick={addNewTag}><img src="/assets/add.svg" alt="+"></button>
-                </div>
-            </div>
             <div class="tags-content">
+                <div class="tags-controls">
+                    <span class="tag-total">{activeSearch ? 'Filtered' : 'All tags'} ({totalTags})</span>
+                    <div class="field">
+                        <input type="search" placeholder="Search tags..." bind:value={searchValue}
+                               onkeydown={handleSearchKeydown} oninput={handleSearchInput}>
+                        <button onclick={applySearch}><img src="/assets/search.svg" alt="s"></button>
+                    </div>
+                    <div class="field">
+                        <input type="text" bind:value={newTagValue} placeholder="New tag...">
+                        <button onclick={addNewTag}><img src="/assets/add.svg" alt="+"></button>
+                    </div>
+                </div>
+
                 {#if groupedTagsWithCount}
-                    {#each groupedTagsWithCount as [letter, tags]}
-                        <div class="tags-group">
-                            <h3>{letter}</h3>
-                            <div class="tags">
-                                {#each tags as [name, count]}
-                                    <button class="tag" onclick={() => clickTagBtn(name)}>
-                                        <span class="tag-name">{upperFirstLetterInWords(name)}</span>
-                                        <span class="tag-count">({count})</span>
-                                    </button>
-                                {/each}
+                    <div class="tags-groups">
+                        {#each groupedTagsWithCount as [letter, tags]}
+                            <div class="tags-group">
+                                <h3>{letter}</h3>
+                                <div class="tags">
+                                    {#each tags as [name, count]}
+                                        <button class="tag" onclick={() => clickTagBtn(name)}>
+                                            <span class="tag-name">{upperFirstLetterInWords(name)}</span>
+                                            <span class="tag-count">({count})</span>
+                                        </button>
+                                    {/each}
+                                </div>
                             </div>
-                        </div>
-                    {/each}
-                {/if}
-            </div>
-
-            <div id="tags-page-controls">
-                <button class="nav-btn" onclick={prevPage} disabled={tagsState.pageNum <= 1}>◄</button>
-
-                {#if totalPages <= 7}
-                    {#each visiblePages as page (page)}
-                        {@render pageButton(page)}
-                    {/each}
-                {:else}
-                    {#if showFirstPage}
-                        {@render pageButton(1)}
-                        {@render ellipsis()}
-                    {/if}
-
-                    {#each visiblePages as page (page)}
-                        {@render pageButton(page)}
-                    {/each}
-
-                    {#if showLastPage}
-                        {@render ellipsis()}
-                        {@render pageButton(totalPages)}
-                    {/if}
+                        {/each}
+                    </div>
                 {/if}
 
-                <button class="nav-btn" onclick={nextPage} disabled={tagsState.pageNum >= totalPages}>►</button>
+                <div id="tags-page-controls">
+                    <button class="nav-btn" onclick={prevPage} disabled={tagsState.pageNum <= 1}>◄</button>
 
-                <label for="goto" class="goto-label">Go to</label>
-                <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
-                       bind:value={goToPageInput}
-                       onkeydown={handleGoToKeydown} onblur={goToPage}>
+                    {#if totalPages <= 7}
+                        {#each visiblePages as page (page)}
+                            {@render pageButton(page)}
+                        {/each}
+                    {:else}
+                        {#if showFirstPage}
+                            {@render pageButton(1)}
+                            {@render ellipsis()}
+                        {/if}
+
+                        {#each visiblePages as page (page)}
+                            {@render pageButton(page)}
+                        {/each}
+
+                        {#if showLastPage}
+                            {@render ellipsis()}
+                            {@render pageButton(totalPages)}
+                        {/if}
+                    {/if}
+
+                    <button class="nav-btn" onclick={nextPage} disabled={tagsState.pageNum >= totalPages}>►</button>
+
+                    <label for="goto" class="goto-label">Go to</label>
+                    <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
+                           bind:value={goToPageInput}
+                           onkeydown={handleGoToKeydown} onblur={goToPage}>
+                </div>
             </div>
         </div>
     </main>
@@ -329,186 +332,195 @@
         container-type: inline-size;
         container-name: tags;
 
-        .tags-controls {
-          @include size(100%, 5vh);
-          @include flex(row, flex-start, center);
-          padding-left: .5vw;
-          gap: 1vw;
-          flex-shrink: 0;
-
-          .tag-total {
-            font-weight: bold;
-            font-size: 1.1cqw;
-            min-width: 7.75vw;
-          }
-
-          .field {
-            @include size(13vw, 2.1vw);
-            @include flex(row, center, center);
-            border-radius: 25vw;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            background: var(--color-sidebar);
-            padding: .5vw;
-            box-sizing: border-box;
-
-            & > input {
-              @include size(10vw, 95%);
-              padding: .25vw;
-              box-sizing: border-box;
-              border: none;
-              background: transparent;
-              font-size: .85vw;
-
-              &:focus {
-                outline: none;
-              }
-            }
-
-            & > button {
-              @include size(1.25vw);
-              @include flex(row, center, center);
-              background: none;
-              border: none;
-              cursor: pointer;
-
-              &:focus {
-                outline-color: var(--color-accent);
-              }
-
-              & > img {
-                @include size(100%);
-                transform: scaleX(-1);
-                filter: blur(.3px);
-              }
-            }
-          }
-        }
-
         .tags-content {
-          @include flex(column);
+          @include size(auto);
+          @include flex(column, flex-start, center);
+          @include no-outline;
           flex: 1;
-          gap: 1vw;
           overflow-y: auto;
-          padding: 0 .25vw 1vw .25vw;
 
-          .tags-group {
-            @include size(100%, fit-content);
-            @include flex(column);
+          .tags-controls {
+            @include size(100%, 5.5vh);
+            @include flex(row, flex-start, center);
+            padding-left: .5vw;
+            gap: 1vw;
             flex-shrink: 0;
 
-            h3 {
-              border-bottom: 1px solid #aaa;
-              margin-bottom: 0.5rem;
+            .tag-total {
+              font-weight: bold;
+              font-size: 1.1cqw;
+              min-width: 7.75vw;
             }
 
-            .tags {
-              @include flex(row);
-              flex-wrap: wrap;
-              gap: 1vw;
+            .field {
+              @include size(13vw, 2.1vw);
+              @include flex(row, center, center);
+              border-radius: 25vw;
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+              background: var(--color-sidebar);
+              padding: .5vw;
+              box-sizing: border-box;
 
-              .tag {
-                @include size(fit-content);
-                @include flex(row, center, center);
-                padding: .5cqw;
-                border-radius: .25vw;
-                white-space: nowrap;
-                font-size: clamp(8px, 6.5cqw, 14px);
-                background: var(--color-gallery-tag);
-                border: none;
+              & > input {
+                @include size(10vw, 95%);
+                padding: .25vw;
                 box-sizing: border-box;
-                cursor: pointer;
-                gap: .5vw;
-
-                &:hover {
-                  filter: brightness(1.04);
-                }
+                border: none;
+                background: transparent;
+                font-size: .85vw;
 
                 &:focus {
                   outline: none;
                 }
+              }
 
-                &-count {
-                  color: var(--color-accent);
+              & > button {
+                @include size(1.25vw);
+                @include flex(row, center, center);
+                background: none;
+                border: none;
+                cursor: pointer;
+
+                &:focus {
+                  outline-color: var(--color-accent);
+                }
+
+                & > img {
+                  @include size(100%);
+                  transform: scaleX(-1);
+                  filter: blur(.3px);
                 }
               }
             }
           }
-        }
 
-        #tags-page-controls {
-          @include size(100%, 5cqh);
-          @include flex(row, center, center);
-          padding: 0;
-          flex-shrink: 0;
-          gap: 0.5cqw;
-          user-select: none;
-
-          & > button {
-            @include size(auto, 3.5cqh);
-            @include flex(row, center, center);
-            @include no-outline;
-            min-width: 3.5cqh;
-            padding: 0 0.5cqh;
-            border: .2cqw solid transparent;
-            background: #fff;
-            box-shadow: 0 0 .05vw .05vw #0002;
-            border-radius: 0.5cqh;
+          .tags-groups {
+            @include size(100%, auto);
+            @include flex(column);
+            flex: 1 0 auto;
+            gap: 1vw;
+            padding: 0 .25vw 1vw .25vw;
             box-sizing: border-box;
-            font-size: .9cqw;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.15s ease;
 
-            &:hover:not(:disabled) {
-              border-color: var(--color-primary);
-            }
+            .tags-group {
+              @include size(100%, fit-content);
+              @include flex(column);
+              flex-shrink: 0;
 
-            &.active {
-              border-color: var(--color-primary);
-              color: var(--color-primary);
-            }
+              h3 {
+                border-bottom: 1px solid #aaa;
+                margin-bottom: 0.5rem;
+              }
 
-            &:disabled {
-              opacity: .45;
-              cursor: initial;
+              .tags {
+                @include flex(row);
+                flex-wrap: wrap;
+                gap: 1vw;
+
+                .tag {
+                  @include size(fit-content);
+                  @include flex(row, center, center);
+                  padding: .5cqw;
+                  border-radius: .25vw;
+                  white-space: nowrap;
+                  font-size: clamp(8px, 6.5cqw, 14px);
+                  background: var(--color-gallery-tag);
+                  border: none;
+                  box-sizing: border-box;
+                  cursor: pointer;
+                  gap: .5vw;
+
+                  &:hover {
+                    filter: brightness(1.04);
+                  }
+
+                  &:focus {
+                    outline: none;
+                  }
+
+                  &-count {
+                    color: var(--color-accent);
+                  }
+                }
+              }
             }
           }
 
-          .ellipsis {
-            color: var(--color-secondary);
-            font-weight: bold;
-            font-size: 0.875rem;
-            padding: 0 0.25rem;
-          }
+          #tags-page-controls {
+            @include size(100%, 5cqh);
+            @include flex(row, center, center);
+            padding: 0;
+            flex-shrink: 0;
+            gap: 0.5cqw;
+            user-select: none;
 
-          .goto-label {
-            font-size: 1.1cqw;
-            margin-left: .2cqw;
-          }
+            & > button {
+              @include size(auto, 3.5cqh);
+              @include flex(row, center, center);
+              @include no-outline;
+              min-width: 3.5cqh;
+              padding: 0 0.5cqh;
+              border: .2cqw solid transparent;
+              background: #fff;
+              box-shadow: 0 0 .05vw .05vw #0002;
+              border-radius: 0.5cqh;
+              box-sizing: border-box;
+              font-size: .9cqw;
+              font-weight: bold;
+              cursor: pointer;
+              transition: all 0.15s ease;
 
-          .goto-input {
-            @include size(4cqh, 3.5cqh);
-            padding: 0 0.5rem;
-            border: .15cqw solid rgba(255, 255, 255, 0.12);
-            border-radius: 0.5cqh;
-            background: rgba(0, 0, 0, 0.3);
-            color: #fff;
-            font-size: .9cqw;
-            font-weight: bold;
-            text-align: center;
-            transition: all 0.15s ease;
-            user-select: text;
+              &:hover:not(:disabled) {
+                border-color: var(--color-primary);
+              }
 
-            &:focus {
-              outline: none;
-              border-color: var(--color-secondary);
-              box-shadow: 0 0 .1vw .1vw var(--color-secondary-shadow);
+              &.active {
+                border-color: var(--color-primary);
+                color: var(--color-primary);
+              }
+
+              &:disabled {
+                opacity: .45;
+                cursor: initial;
+              }
             }
 
-            &::-webkit-outer-spin-button,
-            &::-webkit-inner-spin-button {
-              -webkit-appearance: none;
-              margin: 0;
+            .ellipsis {
+              color: var(--color-secondary);
+              font-weight: bold;
+              font-size: 0.875rem;
+              padding: 0 0.25rem;
+            }
+
+            .goto-label {
+              font-size: 1.1cqw;
+              margin-left: .2cqw;
+            }
+
+            .goto-input {
+              @include size(4cqh, 3.5cqh);
+              padding: 0 0.5rem;
+              border: .15cqw solid rgba(255, 255, 255, 0.12);
+              border-radius: 0.5cqh;
+              background: rgba(0, 0, 0, 0.3);
+              color: #fff;
+              font-size: .9cqw;
+              font-weight: bold;
+              text-align: center;
+              transition: all 0.15s ease;
+              user-select: text;
+
+              &:focus {
+                outline: none;
+                border-color: var(--color-secondary);
+                box-shadow: 0 0 .1vw .1vw var(--color-secondary-shadow);
+              }
+
+              &::-webkit-outer-spin-button,
+              &::-webkit-inner-spin-button {
+                -webkit-appearance: none;
+                margin: 0;
+              }
             }
           }
         }

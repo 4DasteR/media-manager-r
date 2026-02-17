@@ -93,6 +93,14 @@ pub struct FileMetadataWithTags {
     pub tags: Vec<String>,
 }
 
+#[derive(Serialize)]
+pub struct FileMetadataExtended {
+    #[serde(flatten)]
+    pub file_metadata_with_tags: FileMetadataWithTags,
+    pub favorited: bool,
+    pub containers: Vec<String>,
+}
+
 struct DbFilePiece {
     modified_at: u64,
     size: u64,
@@ -184,10 +192,22 @@ pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
             FOREIGN KEY (file_id) REFERENCES files (id) ON UPDATE CASCADE ON DELETE CASCADE,
             FOREIGN KEY (tag_id) REFERENCES tags (id) ON UPDATE CASCADE ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS containers (
+            id INTEGER PRIMARY KEY,
+            name TEXT UNIQUE NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS files_containers (
+            file_id INTEGER NOT NULL,
+            container_id INTEGER NOT NULL,
+            PRIMARY KEY (file_id, container_id),
+            FOREIGN KEY (file_id) REFERENCES files (id) ON UPDATE CASCADE ON DELETE CASCADE,
+            FOREIGN KEY (container_id) REFERENCES containers (id) ON UPDATE CASCADE ON DELETE CASCADE
+        );
         CREATE INDEX IF NOT EXISTS idx_file_hash ON files (hash);
         CREATE INDEX IF NOT EXISTS idx_file_modified_at ON files (modified_at);
         CREATE INDEX IF NOT EXISTS idx_file_size ON files (size);
         CREATE INDEX IF NOT EXISTS idx_files_tags_tag_id ON files_tags (tag_id);
+        INSERT OR IGNORE INTO containers (id, name) VALUES (0, 'favorites');
         COMMIT;",
     )?;
 
@@ -229,7 +249,7 @@ pub fn sync_database_with_filesystem(
 
     let scanned_files: HashMap<String, ScannedFile, ahash::RandomState> = all_paths
         .into_par_iter()
-        .filter_map(|path| scan_multimedia_file(path))
+        .filter_map(scan_multimedia_file)
         .map(|scanned| (scanned.path.clone(), scanned))
         .collect();
 
@@ -367,6 +387,13 @@ struct FfprobeFormat {
     duration: Option<String>,
 }
 
+#[derive(Default)]
+struct FileProperties {
+    width: Option<u64>,
+    height: Option<u64>,
+    duration: Option<u64>,
+}
+
 fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
     let mut file = File::open(&scanned.path)?;
     let hash = compute_content_hash(&mut file, scanned.size)?;
@@ -378,11 +405,15 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
         _ => MediaType::Unknown,
     };
 
-    let (width, height, duration) = match media_type {
+    let FileProperties {
+        width,
+        height,
+        duration,
+    } = match media_type {
         MediaType::Image => extract_image_metadata(&scanned.path)?,
         MediaType::Audio => extract_audio_metadata(&scanned.path)?,
         MediaType::Video => extract_video_metadata(&scanned.path)?,
-        MediaType::Unknown => (None, None, None),
+        MediaType::Unknown => FileProperties::default(),
     };
 
     let extension = Path::new(&scanned.path)
@@ -406,26 +437,28 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
     })
 }
 
-fn extract_image_metadata(
-    path: &str,
-) -> Result<(Option<u64>, Option<u64>, Option<u64>), DataSyncError> {
+fn extract_image_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let (width, height) = image::image_dimensions(path)?;
-    Ok((Some(width as u64), Some(height as u64), None))
+    Ok(FileProperties {
+        width: Some(width as u64),
+        height: Some(height as u64),
+        duration: None,
+    })
 }
 
-fn extract_audio_metadata(
-    path: &str,
-) -> Result<(Option<u64>, Option<u64>, Option<u64>), DataSyncError> {
+fn extract_audio_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let tagged_file = Probe::open(path)?.read()?;
     let properties = tagged_file.properties();
     let duration = properties.duration().as_secs();
 
-    Ok((None, None, Some(duration)))
+    Ok(FileProperties {
+        width: None,
+        height: None,
+        duration: Some(duration),
+    })
 }
 
-fn extract_video_metadata(
-    path: &str,
-) -> Result<(Option<u64>, Option<u64>, Option<u64>), DataSyncError> {
+fn extract_video_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let output = Command::new(ffprobe_path())
         .args([
             "-v",
@@ -454,7 +487,11 @@ fn extract_video_metadata(
 
     let (width, height) = extract_video_dimensions(&ffprobe_metadata.streams);
 
-    Ok((width, height, duration))
+    Ok(FileProperties {
+        width,
+        height,
+        duration,
+    })
 }
 
 fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u64>) {
@@ -476,7 +513,7 @@ pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomStat
         .filter_map(|entry| {
             let path = Path::new(entry);
 
-            if path.is_file() && path.extension().map_or(false, |ext| ext == "webp") {
+            if path.is_file() && path.extension().is_some_and(|ext| ext == "webp") {
                 path.file_stem()
                     .and_then(|stem| stem.to_str())
                     .map(|s| s.to_string())

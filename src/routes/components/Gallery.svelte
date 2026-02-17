@@ -16,11 +16,11 @@
     let thumbnailsLoaded: boolean = $state(false);
 
     //UI
-    let goToPageInput: number = $state(1)
     let dropdownOpen = $state(false)
     let menuPosition = $state({top: 0, left: 0, width: 0})
     let thumbnailUrls: Record<string, string> = $state({})
     let isFiltered: boolean = $state(false)
+    let goToPageInput: number = $derived(galleryState.pageNum)
 
     //HTML References
     let galleryDiv: HTMLDivElement | undefined = $state()
@@ -64,7 +64,7 @@
     }
 
     const debouncedResize = createDebounce(handleResize, LAYOUT.DEBOUNCE_MS)
-    const debouncedPageNav = createDebounce((action: () => void) => action(), 100)
+    const debouncedPageNav = createDebounce((action: () => void) => action(), 50)
 
     const getMediaFiles = async (page: number, size: number, sort: SortOption, filter: FileFilter) => {
         mediaFileDataArr = await CMD.getPage(page, size, sort, filter)
@@ -132,6 +132,46 @@
         if (e.key === 'Enter') goToPage()
     }
 
+    const applyFilter = (action: () => void) => {
+        action();
+        setPage(1);
+    }
+
+    const toggleFavorite = () => {
+        applyFilter(() => {
+            galleryState.fileFilter.only_favorites = !galleryState.fileFilter.only_favorites
+        })
+    }
+
+    const toggleType = (type: 'image' | 'video' | 'audio') => {
+        applyFilter(() => filterToggle(type))
+    }
+
+    const submitSearch = () => {
+        applyFilter(() => convertIntoFilter(galleryState.filterContent))
+    }
+
+    const handleSearchInput = (e: Event) => {
+        const target = e.currentTarget as HTMLInputElement;
+        if (target.value === '') {
+            applyFilter(() => convertIntoFilter(''))
+        }
+    }
+
+    const handleFilterKeydown = (e: KeyboardEvent) => {
+        switch (e.key) {
+            case 'Enter':
+                submitSearch()
+                break
+            case 'Escape':
+                if (galleryState.filterContent.length === 0) {
+                    galleryState.filterExpanded = false;
+                    galleryDiv?.focus()
+                }
+                break
+        }
+    }
+
     const updateMenuPosition = () => {
         if (dropdownTriggerRef) {
             const rect = dropdownTriggerRef.getBoundingClientRect()
@@ -174,20 +214,6 @@
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
             selectOption(option)
-        }
-    }
-
-    const handleFilterKeydown = (e: KeyboardEvent) => {
-        switch (e.key) {
-            case 'Enter':
-                convertIntoFilter(galleryState.filterContent)
-                break
-            case 'Escape':
-                if (galleryState.filterContent.length === 0) {
-                    galleryState.filterExpanded = false;
-                    galleryDiv?.focus()
-                }
-                break
         }
     }
 
@@ -325,28 +351,38 @@
                 <span class="file-count">{!isFiltered ? 'All files' : 'Filtered'}  ({totalFiles})</span>
                 <div class="file-filter" class:expanded={galleryState.filterExpanded}>
                     <div class="type-filter">
-                        <button onclick={() => filterToggle('image')}>
+                        <button onclick={toggleFavorite}>
+                            <img src="/assets/favorite{galleryState.fileFilter.only_favorites ? '-selected' : ''}.svg"
+                                 alt="a">
+                        </button>
+                    </div>
+                    <div class="type-filter">
+                        <button onclick={() => toggleType('image')}>
                             <img src="/assets/image{galleryState.fileFilter.image ? '-selected' : ''}.svg" alt="i"
                                  class:selectedType={galleryState.fileFilter.image}>
                         </button>
                     </div>
                     <div class="type-filter">
-                        <button onclick={() => filterToggle('video')}>
+                        <button onclick={() => toggleType('video')}>
                             <img src="/assets/video{galleryState.fileFilter.video ? '-selected' : ''}.svg" alt="v"
                                  class:selectedType={galleryState.fileFilter.video}>
                         </button>
                     </div>
                     <div class="type-filter">
-                        <button onclick={() => filterToggle('audio')}>
+                        <button onclick={() => toggleType('audio')}>
                             <img src="/assets/audio{galleryState.fileFilter.audio ? '-selected' : ''}.svg" alt="a"
                                  class:selectedType={galleryState.fileFilter.audio}>
                         </button>
                     </div>
                     <div class="content-filter">
-                        <input type="search" autocomplete="off" bind:value={galleryState.filterContent}
-                               placeholder="Various filters..." onkeydown={handleFilterKeydown} spellcheck="false"
-                               oninput={(e) => { if (e.currentTarget.value === '') convertIntoFilter('')}}>
-                        <button onclick={() => convertIntoFilter(galleryState.filterContent)}>
+                        <input type="search"
+                               autocomplete="off"
+                               bind:value={galleryState.filterContent}
+                               placeholder="Various filters..."
+                               onkeydown={handleFilterKeydown}
+                               spellcheck="false"
+                               oninput={handleSearchInput}>
+                        <button onclick={submitSearch}>
                             <img src="/assets/search.svg" alt="s">
                         </button>
                     </div>
@@ -376,43 +412,48 @@
             </div>
         </div>
 
-        <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
-             style:grid-template-rows="repeat({galleryState.rows}, 1fr)">
-            {#each mediaFileDataArr as mediaFile (mediaFile.path)}
-                <MediaCard {mediaFile} srcUrl={thumbnailUrls[mediaFile.hash]} {thumbnailsLoaded}/>
-            {/each}
-        </div>
-
-        <div id="gallery-page-controls">
-            <button class="nav-btn" onclick={prevPage} disabled={galleryState.pageNum <= 1}>◄</button>
-
-            {#if totalPages <= 7}
-                {#each visiblePages as page (page)}
-                    {@render pageButton(page)}
+        {#if mediaFileDataArr.length !== 0}
+            <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
+                 style:grid-template-rows="repeat({galleryState.rows}, auto)">
+                {#each mediaFileDataArr as mediaFile (mediaFile.path)}
+                    <MediaCard {mediaFile} srcUrl={thumbnailUrls[mediaFile.hash]} {thumbnailsLoaded}/>
                 {/each}
-            {:else}
-                {#if showFirstPage}
-                    {@render pageButton(1)}
-                    {@render ellipsis()}
+            </div>
+
+
+            <div id="gallery-page-controls">
+                <button class="nav-btn" onclick={prevPage} disabled={galleryState.pageNum <= 1}>◄</button>
+
+                {#if totalPages <= 7}
+                    {#each visiblePages as page (page)}
+                        {@render pageButton(page)}
+                    {/each}
+                {:else}
+                    {#if showFirstPage}
+                        {@render pageButton(1)}
+                        {@render ellipsis()}
+                    {/if}
+
+                    {#each visiblePages as page (page)}
+                        {@render pageButton(page)}
+                    {/each}
+
+                    {#if showLastPage}
+                        {@render ellipsis()}
+                        {@render pageButton(totalPages)}
+                    {/if}
                 {/if}
 
-                {#each visiblePages as page (page)}
-                    {@render pageButton(page)}
-                {/each}
+                <button class="nav-btn" onclick={nextPage} disabled={galleryState.pageNum >= totalPages}>►</button>
 
-                {#if showLastPage}
-                    {@render ellipsis()}
-                    {@render pageButton(totalPages)}
-                {/if}
-            {/if}
-
-            <button class="nav-btn" onclick={nextPage} disabled={galleryState.pageNum >= totalPages}>►</button>
-
-            <label for="goto" class="goto-label">Go to</label>
-            <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
-                   bind:value={goToPageInput}
-                   onkeydown={handleGoToKeydown} onblur={goToPage}>
-        </div>
+                <label for="goto" class="goto-label">Go to</label>
+                <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
+                       bind:value={goToPageInput}
+                       onkeydown={handleGoToKeydown} onblur={goToPage}>
+            </div>
+        {:else}
+            <div id="no-files">{isFiltered ? 'No files matching criteria' : 'Select directories to watch'}</div>
+        {/if}
     </div>
 {/if}
 
@@ -491,7 +532,7 @@
         }
 
         .file-filter {
-          @include size(8.65vw, 2.1vw);
+          @include size(calc(10.75vw + 2px), 2.1vw);
           @include flex(row, flex-start, center);
           max-width: 38.05vw;
           margin-left: 1vw;
@@ -523,11 +564,12 @@
           }
 
           .type-filter {
-            @include size(2.1vw);
+            @include size(calc(2.1vw + 1px), 2.1vw);
             @include flex(row, center, center);
             position: relative;
             box-sizing: border-box;
             flex-shrink: 0;
+
 
             & > button {
               @include size(75%);
@@ -542,6 +584,10 @@
                 @include size(100%);
                 filter: invert(.2);
               }
+            }
+
+            &:first-child {
+              width: calc(2.1vw + 2px);
             }
 
             &:first-child > button {
@@ -712,6 +758,13 @@
       padding: 0 1vw 1vw;
       flex: 1 0 auto;
       box-sizing: border-box;
+    }
+
+    & > #no-files {
+      @include size(100%);
+      @include flex(column, center, center);
+      font-size: 5vw;
+      color: #ccc;
     }
 
     &-page-controls {

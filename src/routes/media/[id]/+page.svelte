@@ -1,25 +1,28 @@
 <script lang="ts">
     import '../../../global.scss'
-    import {onMount, onDestroy} from "svelte"
+    import {onDestroy, onMount} from "svelte"
     import {page} from '$app/state'
     import {goto} from "$app/navigation"
-    import type {MediaFile, Popup, PopupMode, Tag} from "../../../constants/types";
+    import type {MediaFileExtended, Popup, PopupMode, Tag} from "../../../constants/types";
     import * as CMD from "../../../utilities/commands";
     import Sidebar from "../../../fragments/Sidebar.svelte";
     import Menu from "../../../fragments/Menu.svelte";
     import PopupWindow from '../components/PopupWindow.svelte'
     import {convertIntoFilter, galleryState, resetFilter, view} from "../../../stores/general.svelte";
     import {
-        createDebounce,
+        createDebounce, fakeProcessing,
         formatDuration,
+        formatPath,
         formatSize,
         makeBlobURL,
         upperFirstLetterInWords
     } from "../../../utilities/util";
     import {convertFileSrc} from "@tauri-apps/api/core";
     import {openPath} from "@tauri-apps/plugin-opener";
+    import {open} from '@tauri-apps/plugin-dialog'
+    import {BaseDirectory, writeTextFile} from "@tauri-apps/plugin-fs";
 
-    let mediaFile: MediaFile | undefined = $state()
+    let mediaFile: MediaFileExtended | undefined = $state()
     let posterURL: string | undefined = $state()
     let filteredTags: Tag[] = $state([])
     let newTagInput = $state('')
@@ -49,7 +52,7 @@
 
     const searchTags = createDebounce(async (searchTerm: string) => {
         const currentFileTags = mediaFile?.tags || []
-        const tags = await CMD.getTagsLike(searchTerm)
+        const tags = await CMD.getTagsLike(searchTerm, 15)
 
         if (newTagInput === searchTerm) filteredTags = tags.filter(tag => !currentFileTags.includes(tag.name))
     }, 150)
@@ -188,6 +191,7 @@
         const result = await CMD.getFile(fileID)
         if (result.success) {
             mediaFile = result.data
+            console.log(result.data)
             if (mediaFile.media_type === 'audio') await loadPoster()
         }
     }
@@ -227,7 +231,35 @@
     }
 
     const openFile = async () => {
-        if (mediaFile) await openPath(mediaFile.path).catch(console.error)
+        if (!mediaFile) return
+        await fakeProcessing(() => openPath(mediaFile!.path))
+    }
+
+    const importTags = async () => {
+        if (!mediaFile) return
+        const importPath = await open({filters: [{name: 'JSON', extensions: ['json']}]})
+        if (!importPath) return
+
+        await fakeProcessing(async () => {
+            const result = await CMD.importTagsToFile(mediaFile!.file_id, importPath)
+            if (result.success) await loadMediaFile(mediaFile!.file_id)
+        }, 400)
+    }
+
+    const exportTags = async () => {
+        if (!mediaFile || mediaFile.tags.length === 0) return
+
+        await fakeProcessing(async () => {
+            const {name, extension} = formatPath(mediaFile!.path)
+            const payload = JSON.stringify(mediaFile!.tags, null, 2)
+            await writeTextFile(`tags.${name}.${extension}.json`, payload, {baseDir: BaseDirectory.Download})
+        }, 500)
+    }
+
+    const flipFavorite = async () => {
+        if (!mediaFile) return
+        await CMD.flipFileFavorited(mediaFile.file_id, !mediaFile.favorited)
+        await loadMediaFile(mediaFile.file_id)
     }
 
     const filterByTag = (tag: string) => {
@@ -264,7 +296,8 @@
         <main>
             <Sidebar/>
             <div id="data">
-                <div id="tags" class="mediaData side" onscroll={() => showDropdown && updateDropdownPosition()}>
+                <!-- TAGS SECTION -->
+                <div id="tags" class="mediaData side">
                     <span class="header">Tags</span>
                     <div id="newTag">
                         <input name="newTag" type="search" autocomplete="off" placeholder="Search tags..."
@@ -273,11 +306,12 @@
                         <button onclick={addNewTag}>Add</button>
                     </div>
 
-                    {#if mediaFile.tags.length === 0}
-                        <span class="noTags">No tags yet...</span>
-                    {/if}
+                    <div class="tag-list" onscroll={() => showDropdown && updateDropdownPosition()}>
+                        {#if mediaFile.tags.length === 0}
+                            <span class="noTags">No tags yet...</span>
+                        {/if}
 
-                    {#each mediaFile.tags as tag (tag)}
+                        {#each mediaFile.tags as tag (tag)}
                         <span class="tag">
                             <span>
                                 -
@@ -287,7 +321,8 @@
                             </span>
                             <button class="removeTag" onclick={() => removeTag(tag)}>×</button>
                         </span>
-                    {/each}
+                        {/each}
+                    </div>
                 </div>
 
                 <div id="mediaContent">
@@ -347,6 +382,18 @@
                         <button onclick={openFile}>
                             <img src="/assets/options/open.svg" alt="">
                             <span>Open</span>
+                        </button>
+                        <button onclick={flipFavorite}>
+                            <img src={`/assets/options/${mediaFile.favorited ? 'un': ''}favorite.svg`} alt="">
+                            <span>{`${!mediaFile.favorited ? 'Add to' : 'Delete from'} favorites`}</span>
+                        </button>
+                        <button onclick={importTags}>
+                            <img src="/assets/options/import.svg" alt="">
+                            <span>Import tags</span>
+                        </button>
+                        <button onclick={exportTags}>
+                            <img src="/assets/options/export.svg" alt="">
+                            <span>Export tags</span>
                         </button>
                     </div>
                 </div>
@@ -442,12 +489,15 @@
           box-shadow: 0 0 .5vw .025vw #0003;
           border-radius: .25vw;
 
+          // Generic styling for direct children spans (Metadata, Header)
+          // For #tags, the tags are no longer direct children, so we handle them in #tags selector
           & > span {
             padding: .25vw;
             box-sizing: border-box;
             font-size: clamp(10px, .95vw, 18px);
             line-height: 1.3;
             color: var(--color-data-text);
+            flex-shrink: 0;
           }
 
           & > span {
@@ -460,54 +510,13 @@
               color: var(--color-text);
             }
           }
-
-          & > .tag {
-            display: flex;
-            flex-direction: row;
-            line-height: 1.05;
-
-            & > span:not(.removeTag) {
-              flex: 1;
-
-              & > .tagLink {
-                @include size(fit-content);
-                text-decoration: none;
-                cursor: pointer;
-
-                &:hover {
-                  text-decoration: underline;
-                }
-
-                &:focus {
-                  outline: 2px solid var(--color-accent);
-                  outline-offset: -2px;
-                }
-              }
-            }
-
-            & > .removeTag {
-              @include size(fit-content);
-              color: var(--color-accent);
-              font-weight: bold;
-              display: flex;
-              justify-content: center;
-              align-items: center;
-              padding: 1px 2px;
-              box-sizing: border-box;
-              background: transparent;
-              border: none;
-              cursor: pointer;
-
-              &:focus {
-                outline: none;
-              }
-            }
-          }
         }
 
         #tags {
           height: 100%;
-          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden; // Parent prevents scroll of header/input
 
           #newTag {
             @include size(100%, 3.75cqh);
@@ -518,6 +527,7 @@
             box-sizing: border-box;
             position: relative;
             margin-bottom: .25cqh;
+            flex-shrink: 0;
 
             & > input, & > button {
               box-sizing: border-box;
@@ -552,8 +562,72 @@
             }
           }
 
-          & > .noTags {
-            font-style: italic;
+          .tag-list {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            //scrollbar-gutter: stable;
+
+            // Apply the same styles that were previously on direct children of .mediaData
+            & > span {
+              padding: .25vw;
+              box-sizing: border-box;
+              font-size: clamp(10px, .95vw, 18px);
+              line-height: 1.3;
+              color: var(--color-data-text);
+              flex-shrink: 0;
+            }
+
+            // Tag styling
+            & > .tag {
+              display: flex;
+              flex-direction: row;
+              line-height: 1.05;
+              flex-shrink: 0;
+
+              & > span:not(.removeTag) {
+                flex: 1;
+
+                & > .tagLink {
+                  @include size(fit-content);
+                  text-decoration: none;
+                  cursor: pointer;
+
+                  &:hover {
+                    text-decoration: underline;
+                  }
+
+                  &:focus {
+                    outline: 2px solid var(--color-accent);
+                    outline-offset: -2px;
+                  }
+                }
+              }
+
+              & > .removeTag {
+                @include size(fit-content);
+                color: var(--color-accent);
+                font-weight: bold;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 1px 2px;
+                box-sizing: border-box;
+                background: transparent;
+                border: none;
+                cursor: pointer;
+
+                &:focus {
+                  outline: none;
+                }
+              }
+            }
+
+            & > .noTags {
+              font-style: italic;
+            }
           }
         }
 

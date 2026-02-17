@@ -1,23 +1,40 @@
 use crate::data_sync::DataSyncError;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelRefIterator;
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 use std::path::Path;
 use std::{fs, io};
 
 pub fn update_file_path_in_db(
-    conn: &mut Connection,
+    conn: &Connection,
     old_path: &str,
     new_path: &str,
 ) -> Result<(), DataSyncError> {
-    let mut stmt = conn.prepare("UPDATE files SET path = ? WHERE path = ?")?;
-    stmt.execute(params![new_path, old_path])?;
+    conn.execute(
+        "UPDATE files SET path = ? WHERE path = ?",
+        [new_path, old_path],
+    )?;
     Ok(())
 }
 
-pub fn delete_file_in_db(conn: &mut Connection, path: &str) -> Result<(), DataSyncError> {
-    let mut stmt = conn.prepare("DELETE FROM files WHERE path = ?")?;
-    stmt.execute(params![path])?;
+pub fn delete_file_in_db(conn: &Connection, path: &str) -> Result<(), DataSyncError> {
+    conn.execute("DELETE FROM files WHERE path = ?", [path])?;
+    Ok(())
+}
+
+pub fn update_file_favorite(
+    conn: &Connection,
+    file_id: u64,
+    is_favorited: bool,
+) -> Result<(), DataSyncError> {
+    let sql = if is_favorited {
+        "INSERT OR IGNORE INTO files_containers VALUES (?, 0)"
+    } else {
+        "DELETE FROM files_containers WHERE file_id = ? AND container_id = 0"
+    };
+
+    conn.execute(sql, [file_id])?;
+
     Ok(())
 }
 
@@ -80,12 +97,12 @@ fn move_file(file: &str, from_dir: &Path, to_dir: &Path) -> Result<(), DataSyncE
         fs::create_dir_all(parent)?;
     }
 
-    match fs::rename(&source_path, &destination_path) {
+    match fs::rename(source_path, &destination_path) {
         Ok(_) => Ok(()),
         Err(e) => {
             if e.kind() == io::ErrorKind::CrossesDevices {
-                fs::copy(&source_path, &destination_path)?;
-                fs::remove_file(&source_path)?;
+                fs::copy(source_path, destination_path)?;
+                fs::remove_file(source_path)?;
                 Ok(())
             } else {
                 Err(DataSyncError::Io(e))

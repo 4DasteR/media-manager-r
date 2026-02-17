@@ -9,10 +9,19 @@
     "core:default",
     "opener:default",
     "dialog:default",
+    "fs:allow-write-text-file",
     {
       "identifier": "opener:allow-open-path",
       "allow": [
-        { "path": "**" }
+        {
+          "path": "**"
+        }
+      ]
+    },
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        "$DOWNLOAD/**"
       ]
     }
   ]

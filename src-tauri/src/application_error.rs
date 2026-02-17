@@ -32,6 +32,9 @@ pub enum ApplicationError {
     #[error(transparent)]
     TokioJoin(tokio::task::JoinError),
 
+    #[error(transparent)]
+    SerdeJson(serde_json::Error),
+
     #[error("{0}")]
     Other(String),
 }
@@ -81,6 +84,12 @@ impl From<tauri::Error> for ApplicationError {
 impl From<tokio::task::JoinError> for ApplicationError {
     fn from(err: tokio::task::JoinError) -> Self {
         ApplicationError::TokioJoin(err)
+    }
+}
+
+impl From<serde_json::Error> for ApplicationError {
+    fn from(err: serde_json::Error) -> Self {
+        ApplicationError::SerdeJson(err)
     }
 }
 
@@ -160,6 +169,11 @@ impl serde::Serialize for ApplicationError {
                 error_type: "Tokio Join".to_string(),
                 message: e.to_string(),
                 source: None,
+            },
+            ApplicationError::SerdeJson(e) => ErrorResponse {
+                error_type: "SerdeJson".to_string(),
+                message: e.to_string(),
+                source: e.source().map(|s| s.to_string()),
             },
             ApplicationError::Other(msg) => ErrorResponse {
                 error_type: "Other".to_string(),

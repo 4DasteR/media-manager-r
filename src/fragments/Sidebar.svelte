@@ -19,7 +19,7 @@
             <a href="/tags" class="sidebar-btn" id="tags-btn" class:selected={view.isTags}>
                 <img src="/assets/sidebar/tags.svg" alt="tag"/>
             </a>
-            <a class="sidebar-btn" id="containers-btn" class:selected={view.isContainers}>
+            <a href="/containers" class="sidebar-btn" id="containers-btn" class:selected={view.isContainers}>
                 <img src="/assets/sidebar/containers.svg" alt="container"/>
             </a>
             <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings}>

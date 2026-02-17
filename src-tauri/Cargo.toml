@@ -44,3 +44,4 @@ notify = "8.2.0"
 notify-debouncer-full = "0.7.0"
 ahash = "0.8.12"
 xxhash-rust = { version = "0.8.15", features = ["xxh3"] }
+tauri-plugin-fs = "2.4.5"

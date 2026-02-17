@@ -71,49 +71,6 @@ pub async fn read_thumbnails(
 }
 
 #[tauri::command]
-pub fn thumbnail_exists(
-    app_handle: tauri::AppHandle,
-    hash: String,
-) -> Result<bool, ApplicationError> {
-    let state = app_handle.state::<AppState>();
-    let thumbnails_dir = get_dir_or_app_data(
-        &state.settings.read()?.thumbnails_dir,
-        &app_handle,
-        THUMBNAIL_PREFIX,
-    )?;
-    let thumbnail_path = Path::new(&thumbnails_dir).join(format!("{}.webp", &hash));
-    Ok(thumbnail_path.exists() && thumbnail_path.is_file())
-}
-
-#[tauri::command]
-pub async fn thumbnails_exist(
-    app_handle: tauri::AppHandle,
-    hashes: Vec<String>,
-) -> Result<HashMap<String, bool>, ApplicationError> {
-    let state = app_handle.state::<AppState>();
-    let thumbnails_dir = get_dir_or_app_data(
-        &state.settings.read()?.thumbnails_dir,
-        &app_handle,
-        THUMBNAIL_PREFIX,
-    )?;
-    let exist = tauri::async_runtime::spawn_blocking(move || {
-        hashes
-            .iter()
-            .map(|hash| {
-                let thumbnail_path = Path::new(&thumbnails_dir).join(format!("{}.webp", &hash));
-                (
-                    hash.clone(),
-                    thumbnail_path.exists() && thumbnail_path.is_file(),
-                )
-            })
-            .collect()
-    })
-    .await?;
-
-    Ok(exist)
-}
-
-#[tauri::command]
 pub async fn sync_thumbnails(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> {
     if THUMBNAIL_GEN_FLAG
         .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)

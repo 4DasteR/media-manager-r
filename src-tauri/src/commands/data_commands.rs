@@ -1,11 +1,13 @@
 use crate::app_state::{AppState, FileFilter, SortOption};
 use crate::application_error::ApplicationError;
-use crate::data_sync::FileMetadataWithTags;
+use crate::data_sync::{FileMetadataExtended, FileMetadataWithTags};
 use crate::tags_operations;
 use crate::tags_operations::Tag;
 use crate::{data_operations, data_sync};
 use std::collections::HashMap;
 use std::fs;
+use std::fs::File;
+use std::io::BufReader;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager};
@@ -30,7 +32,7 @@ pub fn get_page(
 pub fn get_file(
     state: tauri::State<AppState>,
     file_id: u64,
-) -> Result<FileMetadataWithTags, ApplicationError> {
+) -> Result<FileMetadataExtended, ApplicationError> {
     let file = state.get_file(file_id)?;
     Ok(file)
 }
@@ -56,18 +58,8 @@ pub async fn read_image_file(path: String) -> Result<Vec<u8>, ApplicationError> 
 }
 
 #[tauri::command]
-pub fn get_tags(state: tauri::State<AppState>) -> Vec<Tag> {
-    state.get_tags().unwrap_or_default()
-}
-
-#[tauri::command]
-pub fn get_tags_like(state: tauri::State<AppState>, like: String) -> Vec<Tag> {
-    state.get_tags_like_limit(&like, 10).unwrap_or_default()
-}
-
-#[tauri::command]
-pub fn get_tags_with_count(state: tauri::State<AppState>) -> HashMap<String, u64> {
-    state.get_tags_with_count().unwrap_or_default()
+pub fn get_tags_like(state: tauri::State<AppState>, like: String, limit: Option<u64>) -> Vec<Tag> {
+    state.get_tags_like_limit(&like, limit).unwrap_or_default()
 }
 
 #[tauri::command]
@@ -90,22 +82,22 @@ pub fn get_total_tags_count(state: tauri::State<AppState>, search: Option<String
 #[tauri::command]
 pub fn add_tag(state: tauri::State<AppState>, tag: String) -> Result<(), ApplicationError> {
     let pool = state.pool.clone();
-    let mut conn = match pool.get() {
+    let conn = match pool.get() {
         Ok(conn) => conn,
         Err(e) => return Err(ApplicationError::Other(e.to_string())),
     };
-    tags_operations::insert_tag_into_db(&mut conn, tag)?;
+    tags_operations::insert_tag_into_db(&conn, tag)?;
     Ok(())
 }
 
 #[tauri::command]
 pub fn delete_tag(state: tauri::State<AppState>, tag: String) -> Result<(), ApplicationError> {
     let pool = state.pool.clone();
-    let mut conn = match pool.get() {
+    let conn = match pool.get() {
         Ok(conn) => conn,
         Err(e) => return Err(ApplicationError::Other(e.to_string())),
     };
-    tags_operations::delete_tag_from_db(&mut conn, tag)?;
+    tags_operations::delete_tag_from_db(&conn, tag)?;
     Ok(())
 }
 
@@ -116,11 +108,34 @@ pub fn add_tag_to_file(
     tag_id: u64,
 ) -> Result<(), ApplicationError> {
     let pool = state.pool.clone();
-    let mut conn = match pool.get() {
+    let conn = match pool.get() {
         Ok(conn) => conn,
         Err(e) => return Err(ApplicationError::Other(e.to_string())),
     };
-    tags_operations::add_tag_to_file(&mut conn, file_id, tag_id)?;
+    tags_operations::add_tag_to_file(&conn, file_id, tag_id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn import_tags_to_file(
+    state: tauri::State<'_, AppState>,
+    file_id: u64,
+    import_path: String,
+) -> Result<(), ApplicationError> {
+    let tag_names = tauri::async_runtime::spawn_blocking(move || {
+        let file = File::open(import_path)?;
+        let reader = BufReader::new(file);
+        let tags = serde_json::from_reader(reader)?;
+        Ok::<Vec<_>, ApplicationError>(tags)
+    })
+    .await??;
+
+    let pool = state.pool.clone();
+    let conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    tags_operations::add_tags_to_file_by_name(&conn, file_id, &tag_names)?;
     Ok(())
 }
 
@@ -131,11 +146,11 @@ pub fn remove_tag_from_file(
     tag_id: u64,
 ) -> Result<(), ApplicationError> {
     let pool = state.pool.clone();
-    let mut conn = match pool.get() {
+    let conn = match pool.get() {
         Ok(conn) => conn,
         Err(e) => return Err(ApplicationError::Other(e.to_string())),
     };
-    tags_operations::remove_tag_from_file(&mut conn, file_id, tag_id)?;
+    tags_operations::remove_tag_from_file(&conn, file_id, tag_id)?;
     Ok(())
 }
 
@@ -150,9 +165,9 @@ pub async fn move_file(
         data_operations::rename_or_move_file(&old_path, &new_path)?;
 
         let pool = state.pool.clone();
-        let mut conn = pool.get().map_err(|e| e.to_string())?;
+        let conn = pool.get().map_err(|e| e.to_string())?;
 
-        data_operations::update_file_path_in_db(&mut conn, &old_path, &new_path)?;
+        data_operations::update_file_path_in_db(&conn, &old_path, &new_path)?;
 
         Ok(())
     })
@@ -169,13 +184,25 @@ pub async fn delete_file(
         fs::remove_file(&path)?;
 
         let pool = state.pool.clone();
-        let mut conn = pool.get().map_err(|e| e.to_string())?;
+        let conn = pool.get().map_err(|e| e.to_string())?;
 
-        data_operations::delete_file_in_db(&mut conn, &path)?;
+        data_operations::delete_file_in_db(&conn, &path)?;
 
         Ok(())
     })
     .await?
+}
+
+#[tauri::command]
+pub fn flip_file_favorited(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    is_favorited: bool,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let conn = pool.get().map_err(|e| e.to_string())?;
+    data_operations::update_file_favorite(&conn, file_id, is_favorited)?;
+    Ok(())
 }
 
 #[tauri::command]

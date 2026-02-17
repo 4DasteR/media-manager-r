@@ -1,4 +1,4 @@
-export type ViewMode = "gallery" | "tags" | "containers" | "settings" | null
+export type ViewMode = "gallery" | "tags" | "containers" | "favourites" | "settings" | null
 
 export interface MediaFileRaw {
     file_id: number
@@ -14,6 +14,11 @@ export interface MediaFileRaw {
     created_at: number
     modified_at: number
     tags: string[]
+}
+
+export interface MediaFileExtendedRaw extends MediaFileRaw {
+    favorited: boolean
+    containers: string[]
 }
 
 export interface Tag {
@@ -55,6 +60,11 @@ export interface VideoFile extends MediaFileBase, Dimensions, Duration {
 }
 
 export type MediaFile = ImageFile | AudioFile | VideoFile
+
+export type MediaFileExtended = MediaFile & {
+    favorited: boolean
+    containers: string[]
+}
 
 export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"
 
@@ -110,6 +120,7 @@ export interface FileFilter {
     image: boolean
     video: boolean
     audio: boolean
+    only_favorites: boolean
     names?: string[]
     tags?: string[]
     extensions?: string[]
@@ -118,6 +129,4 @@ export interface FileFilter {
 export interface TagsState {
     pageNum: number
     pageSize: number
-    columns: number
-    rows: number
 }

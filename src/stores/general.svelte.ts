@@ -21,21 +21,20 @@ export const galleryState: GalleryState = $state({
     columns: 6,
     rows: 2,
     sortOption: 'Newest',
-    fileFilter: {image: true, video: true, audio: true},
+    fileFilter: {image: true, video: true, audio: true, only_favorites: false},
     filterExpanded: false,
     filterContent: ''
 })
 
 export const tagsState: TagsState = $state({
     pageNum: 1,
-    pageSize: 150,
-    columns: 0,
-    rows: 0,
+    pageSize: 150
 })
 
 export const resetFilter = () => {
     galleryState.filterContent = ''
-    galleryState.fileFilter = {image: true, video: true, audio: true}
+    galleryState.fileFilter = {image: true, video: true, audio: true, only_favorites: false}
+    galleryState.filterExpanded = false
 }
 
 export const filterToggle = (type: 'image' | 'video' | 'audio') => {

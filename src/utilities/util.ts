@@ -91,5 +91,17 @@ export const createDebounce = <T extends (...args: any[]) => void>(fn: T, delay:
     return debounced
 }
 
+export const fakeProcessing = async <T>(fn: () => Promise<T>, delay?: number): Promise<T> => {
+    const style = document.createElement('style')
+    style.textContent = '* { cursor: progress !important; }'
+    document.head.appendChild(style)
+    try {
+        await new Promise(_ => setTimeout(_, delay ?? 0))
+        return await fn()
+    } finally {
+        style.remove()
+    }
+}
+
 export const _ = (..._: any[]) => {
 }

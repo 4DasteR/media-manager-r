@@ -1,5 +1,5 @@
 use crate::config_loader::Settings;
-use crate::data_sync::{FileMetadata, FileMetadataWithTags, MediaType};
+use crate::data_sync::{FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType};
 use crate::file_watcher::FileWatcherManager;
 use crate::tags_operations::Tag;
 use r2d2_sqlite::SqliteConnectionManager;
@@ -51,7 +51,7 @@ impl SortOption {
             Self::Oldest => "modified_at ASC",
             Self::Largest => "size DESC",
             Self::Smallest => "size ASC",
-            Self::Name => "path ASC",
+            Self::Name => "path COLLATE NOCASE ASC",
         }
     }
 }
@@ -61,6 +61,7 @@ pub struct FileFilter {
     pub image: bool,
     pub video: bool,
     pub audio: bool,
+    pub only_favorites: bool,
     pub names: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
     pub extensions: Option<Vec<String>>,
@@ -70,6 +71,7 @@ impl FileFilter {
     pub fn is_active(&self) -> bool {
         let all_media = self.image && self.video && self.audio;
         !all_media
+            || self.only_favorites
             || self.has_values(|f| &f.names)
             || self.has_values(|f| &f.tags)
             || self.has_values(|f| &f.extensions)
@@ -83,6 +85,7 @@ impl FileFilter {
         self.push_extension_filter(&mut conditions, &mut params);
         self.push_name_filter(&mut conditions, &mut params);
         self.push_tag_filter(&mut conditions, &mut params);
+        self.push_favorites_filter(&mut conditions);
 
         let clause = if conditions.is_empty() {
             String::new()
@@ -160,6 +163,21 @@ impl FileFilter {
         }
     }
 
+    fn push_favorites_filter(&self, conditions: &mut Vec<String>) {
+        if !self.only_favorites {
+            return;
+        }
+
+        conditions.push(
+            "EXISTS (
+                SELECT 1
+                FROM files_containers fc
+                WHERE fc.file_id = f.id AND fc.container_id = 0
+            )"
+            .to_string(),
+        );
+    }
+
     fn tag_match_clause(tag: &str, params: &mut Vec<Value>) -> &'static str {
         let trimmed = tag.trim_matches('*');
 
@@ -200,16 +218,6 @@ impl<'a> SearchClause<'a> {
 }
 
 impl AppState {
-    const FILE_WITH_TAGS_SELECT: &'static str = "
-        SELECT
-            f.id, path, hash, media_type, mime_type, size,
-            extension, width, height, duration, created_at, modified_at,
-            GROUP_CONCAT(name, '\x1F') as tag_names
-        FROM files f
-        LEFT JOIN files_tags ft ON f.id = ft.file_id
-        LEFT JOIN tags t ON ft.tag_id = t.id
-    ";
-
     fn map_file_row(row: &rusqlite::Row) -> rusqlite::Result<FileMetadataWithTags> {
         let tags: Vec<String> = row
             .get::<_, Option<String>>(12)?
@@ -276,30 +284,72 @@ impl AppState {
         file_filter: FileFilter,
     ) -> Result<Vec<FileMetadataWithTags>, StateError> {
         let offset = page_num.saturating_sub(1) * page_size;
-
-        let (where_clause, mut filter_params) = file_filter.to_sql();
+        let (where_clause, mut params) = file_filter.to_sql();
 
         let query = format!(
-            "{} {where_clause} GROUP BY f.id ORDER BY {} LIMIT ? OFFSET ?",
-            Self::FILE_WITH_TAGS_SELECT,
+            "SELECT
+                f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
+                f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
+                (SELECT GROUP_CONCAT(t.name, '\x1F') 
+                 FROM files_tags ft 
+                 JOIN tags t ON ft.tag_id = t.id 
+                 WHERE ft.file_id = f.id
+                ) as tag_names
+            FROM files f
+            {where_clause}
+            ORDER BY {}
+            LIMIT ? OFFSET ?",
             sort_option.as_sql_str(),
         );
 
-        filter_params.push(Value::from(page_size as i64));
-        filter_params.push(Value::from(offset as i64));
+        params.push(Value::from(page_size as i64));
+        params.push(Value::from(offset as i64));
 
-        self.collect_query(&query, params_from_iter(&filter_params), Self::map_file_row)
+        self.collect_query(&query, params_from_iter(&params), Self::map_file_row)
     }
 
-    pub fn get_file(&self, file_id: u64) -> Result<FileMetadataWithTags, StateError> {
+    pub fn get_file(&self, file_id: u64) -> Result<FileMetadataExtended, StateError> {
         let conn = self.pool.get()?;
-        let query = format!(
-            "{} WHERE f.id = ? GROUP BY f.id",
-            Self::FILE_WITH_TAGS_SELECT
-        );
 
-        let mut stmt = conn.prepare_cached(&query)?;
-        Ok(stmt.query_row([file_id], Self::map_file_row)?)
+        let query = "
+            SELECT
+                f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
+                f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
+                (SELECT GROUP_CONCAT(t.name, '\x1F') 
+                 FROM files_tags ft 
+                 INNER JOIN tags t ON ft.tag_id = t.id 
+                 WHERE ft.file_id = f.id
+                ) as tag_names,
+                (SELECT GROUP_CONCAT(c.name, '\x1F') 
+                 FROM files_containers fc 
+                 INNER JOIN containers c ON fc.container_id = c.id 
+                 WHERE fc.file_id = f.id
+                ) as container_names
+            FROM files f
+            WHERE f.id = ?
+        ";
+
+        let mut stmt = conn.prepare_cached(query)?;
+
+        let result = stmt.query_row([file_id], |row| {
+            let file_metadata_with_tags = Self::map_file_row(row)?;
+
+            let mut containers: Vec<String> = row
+                .get::<_, Option<String>>(13)?
+                .map(|s| s.split('\x1F').map(String::from).collect())
+                .unwrap_or_default();
+
+            let favorited = containers.iter().any(|c| c == "favorites");
+            containers.retain(|c| c != "favorites");
+
+            Ok(FileMetadataExtended {
+                file_metadata_with_tags,
+                favorited,
+                containers,
+            })
+        })?;
+
+        Ok(result)
     }
 
     pub fn get_files_total_count(
@@ -316,35 +366,18 @@ impl AppState {
         Ok((count, file_filter.is_active()))
     }
 
-    pub fn get_tags(&self) -> Result<Vec<Tag>, StateError> {
-        self.collect_query(
-            "SELECT id, name FROM tags ORDER BY name ASC",
-            [],
-            Self::map_tag_row,
-        )
-    }
+    pub fn get_tags_like_limit(
+        &self,
+        like: &str,
+        limit: Option<u64>,
+    ) -> Result<Vec<Tag>, StateError> {
+        let query_limit = limit.and_then(|n| i64::try_from(n).ok()).unwrap_or(-1);
 
-    pub fn get_tags_like_limit(&self, like: &str, limit: u64) -> Result<Vec<Tag>, StateError> {
         self.collect_query(
             "SELECT id, name FROM tags WHERE name LIKE '%' || ? || '%' ORDER BY name ASC LIMIT ?",
-            params![like, limit],
+            params![like, query_limit],
             Self::map_tag_row,
         )
-    }
-
-    pub fn get_tags_with_count(&self) -> Result<HashMap<String, u64>, StateError> {
-        let rows = self.collect_query(
-            "SELECT name, COUNT(tag_id)
-             FROM tags
-             LEFT JOIN files_tags ON tag_id = id
-             GROUP BY name
-             ORDER BY name ASC
-             LIMIT 100",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
-
-        Ok(rows.into_iter().collect())
     }
 
     pub fn get_tags_with_count_paged(
@@ -361,7 +394,7 @@ impl AppState {
              FROM tags
              LEFT JOIN files_tags ON tag_id = id
              {}
-             GROUP BY name
+             GROUP BY id
              ORDER BY name COLLATE NOCASE ASC
              LIMIT ? OFFSET ?",
             search.as_sql_str()

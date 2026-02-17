@@ -1471,7 +1471,7 @@ cat ear headband < headband
 bunny ear headband < headband
 devil horn headband < headband
 angel halo headband < headband
-maid headband < headband
+maid headband < headband; maid
 maid headdress < maid headband
 frilly headband < headband
 lace headband < headband
@@ -2024,56 +2024,56 @@ dullahan < undead
 headless
 detachable head < headless
 floating head < headless
-wolf girl < kemonomimi
-wolf boy < kemonomimi
-cat girl < kemonomimi
-cat boy < kemonomimi
-dog girl < kemonomimi
-dog boy < kemonomimi
-fox girl < kemonomimi
-fox boy < kemonomimi
-rabbit girl < kemonomimi
-rabbit boy < kemonomimi
+wolf girl < kemonomimi; wolf ears; wolf tail
+wolf boy < kemonomimi; wolf ears; wolf tail
+cat girl < kemonomimi; cat ears; cat tail
+cat boy < kemonomimi; cat ears; cat tail
+dog girl < kemonomimi; dog ears; dog tail
+dog boy < kemonomimi; dog ears; dog tail
+fox girl < kemonomimi; fox ears; fox tail
+fox boy < kemonomimi; fox ears; fox tail
+rabbit girl < kemonomimi; rabbit ears; rabbit tail
+rabbit boy < kemonomimi; rabbit ears; rabbit tail
 bunny boy < rabbit boy
-bear girl < kemonomimi
-bear boy < kemonomimi
-mouse girl < kemonomimi
-mouse boy < kemonomimi
-sheep girl < kemonomimi
-sheep boy < kemonomimi
-cow girl < kemonomimi
-cow boy < kemonomimi
+bear girl < kemonomimi; bear ears
+bear boy < kemonomimi; bear ears
+mouse girl < kemonomimi; mouse ears
+mouse boy < kemonomimi; mouse ears
+sheep girl < kemonomimi; sheep ears
+sheep boy < kemonomimi; sheep ears
+cow girl < kemonomimi; cow ears
+cow boy < kemonomimi; cow ears
 bull boy < cow boy
-pig girl < kemonomimi
-pig boy < kemonomimi
-horse girl < kemonomimi
-horse boy < kemonomimi
-raccoon girl < kemonomimi
-raccoon boy < kemonomimi
-squirrel girl < kemonomimi
-squirrel boy < kemonomimi
-bird girl < kemonomimi
-bird boy < kemonomimi
-shark girl < kemonomimi
-shark boy < kemonomimi
-fish girl < kemonomimi
-fish boy < kemonomimi
-spider girl
-spider boy
-snake girl
-snake boy
-lizard girl
-lizard boy
-dragon girl
-dragon boy
-demon girl
-demon boy
-angel girl
-angel boy
-elf girl
-elf boy
-vampire girl
-vampire boy
+pig girl < kemonomimi; pig ears
+pig boy < kemonomimi; pig ears
+horse girl < kemonomimi; horse ears; horse tail
+horse boy < kemonomimi; horse ears; horse tail
+raccoon girl < kemonomimi; raccoon ears
+raccoon boy < kemonomimi; raccoon ears
+squirrel girl < kemonomimi; squirrel ears
+squirrel boy < kemonomimi; squirrel ears
+bird girl < kemonomimi; bird ears; bird tail
+bird boy < kemonomimi; bird ears; bird tail
+shark girl < kemonomimi; shark fins; shark tail
+shark boy < kemonomimi; shark fins; shark tail
+fish girl < kemonomimi; fish ears; fish tail; fins
+fish boy < kemonomimi; fish ears; fish tail; fins
+spider girl < extra arms; extra eyes
+spider boy < extra arms; extra eyes
+snake girl < snake tail
+snake boy < snake tail
+lizard girl < lizard tail
+lizard boy < lizard tail
+dragon girl < dragon horns; dragon wings; dragon tail
+dragon boy < dragon horns; dragon wings; dragon tail
+demon girl < demon horns; demon wings; demon tail
+demon boy < demon horns; demon wings; demon tail
+angel girl < angel wings; halo
+angel boy < angel wings; halo
+elf girl < elf ears
+elf boy < elf ears
+vampire girl < vampire teeth
+vampire boy < vampire teeth
 zombie girl < zombie
 zombie boy < zombie
 ghost girl < ghost
@@ -2411,21 +2411,20 @@ lower eyelashes < eyelashes
 colored eyelashes < eyelashes
 fake eyelashes < eyelashes
 no eyelashes
-lips
-thin lips < lips
-full lips < lips
-heart-shaped lips < lips
-bee-stung lips < lips
-glossy lips < lips
-matte lips < lips
-colored lips < lips
+thin lips
+full lips
+heart-shaped lips 
+bee-stung lips 
+glossy lips 
+matte lips 
+colored lips 
 red lips < colored lips
 pink lips < colored lips
 dark lips < colored lips
 black lips < dark lips
 blue lips < colored lips
 purple lips < colored lips
-nude lips < lips
+nude lips 
 teeth
 straight teeth < teeth
 crooked teeth < teeth
@@ -4808,3 +4807,11 @@ historical
 slice of life
 action
 suspense < action
+
+# Added later
+foot focus < feet
+feet
+no shoes < feet
+solo
+shark tail < fish tail
+spiked collar < collar

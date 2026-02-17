@@ -29,6 +29,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_fs::init())
         .manage(AppState {
             settings: Arc::new(RwLock::new(settings)),
             file_watcher: Mutex::new(FileWatcherManager::new()),
@@ -70,15 +71,11 @@ pub fn run() {
             update_settings,
             start_sync,
             sync_thumbnails,
-            thumbnail_exists,
-            get_tags,
             get_tags_like,
-            get_tags_with_count,
             add_tag,
             delete_tag,
             get_additional_data,
             get_file,
-            thumbnails_exist,
             read_thumbnail,
             read_thumbnails,
             read_image_file,
@@ -88,6 +85,8 @@ pub fn run() {
             delete_file,
             get_tags_with_count_paged,
             get_total_tags_count,
+            import_tags_to_file,
+            flip_file_favorited,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, ToSql};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::io::BufRead;
@@ -75,30 +75,60 @@ pub fn seed(conn: &mut Connection) -> Result<(), TagError> {
     Ok(())
 }
 
-pub fn insert_tag_into_db(conn: &mut Connection, tag: String) -> Result<(), TagError> {
-    let mut stmt = conn.prepare("INSERT OR IGNORE INTO tags (name) VALUES (?)")?;
-    stmt.execute([tag])?;
+pub fn insert_tag_into_db(conn: &Connection, tag: String) -> Result<(), TagError> {
+    conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", [tag])?;
     Ok(())
 }
 
-pub fn delete_tag_from_db(conn: &mut Connection, tag: String) -> Result<(), TagError> {
-    let mut stmt = conn.prepare("DELETE FROM tags WHERE name = ?")?;
-    stmt.execute([tag])?;
+pub fn delete_tag_from_db(conn: &Connection, tag: String) -> Result<(), TagError> {
+    conn.execute("DELETE FROM tags WHERE name = ?", [tag])?;
     Ok(())
 }
 
-pub fn add_tag_to_file(conn: &mut Connection, file_id: u64, tag_id: u64) -> Result<(), TagError> {
-    let mut stmt = conn.prepare("INSERT OR IGNORE INTO files_tags VALUES (?, ?)")?;
-    stmt.execute([file_id, tag_id])?;
+pub fn add_tag_to_file(conn: &Connection, file_id: u64, tag_id: u64) -> Result<(), TagError> {
+    let sql = "
+        WITH RECURSIVE ancestors AS (
+            SELECT ?1 AS tag_id
+            UNION
+            SELECT tr.parent_id
+            FROM tags_relationships tr
+            INNER JOIN ancestors a ON tr.child_id = a.tag_id
+        )
+        INSERT OR IGNORE INTO files_tags (file_id, tag_id)
+        SELECT ?2, tag_id FROM ancestors";
+
+    conn.execute(sql, [tag_id, file_id])?;
     Ok(())
 }
 
-pub fn remove_tag_from_file(
-    conn: &mut Connection,
+pub fn add_tags_to_file_by_name(
+    conn: &Connection,
     file_id: u64,
-    tag_id: u64,
+    tag_names: &[String],
 ) -> Result<(), TagError> {
-    let mut stmt = conn.prepare("DELETE FROM files_tags WHERE file_id = ? AND tag_id = ?")?;
-    stmt.execute([file_id, tag_id])?;
+    if tag_names.is_empty() {
+        return Ok(());
+    }
+
+    let sql = format!(
+        "INSERT OR IGNORE INTO files_tags (file_id, tag_id) SELECT ?1, id FROM tags WHERE name IN ({})", 
+        vec!["?"; tag_names.len()].join(", ")
+    );
+
+    let mut params: Vec<&dyn ToSql> = Vec::with_capacity(tag_names.len() + 1);
+    params.push(&file_id);
+    for tag_name in tag_names {
+        params.push(tag_name)
+    }
+
+    conn.execute(&sql, &params[..])?;
+    Ok(())
+}
+
+pub fn remove_tag_from_file(conn: &Connection, file_id: u64, tag_id: u64) -> Result<(), TagError> {
+    conn.execute(
+        "DELETE FROM files_tags WHERE file_id = ? AND tag_id = ?",
+        [file_id, tag_id],
+    )?;
     Ok(())
 }
