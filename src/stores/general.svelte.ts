@@ -1,5 +1,6 @@
-import type {GalleryState, TagsState, ViewMode} from "../constants/types"
+import type {FilterDuration, GalleryState, TagsState, ViewMode} from "../constants/types"
 import {FILTER_PREFIXES} from "../constants/gallery"
+import {parseDurationFilter} from "../utilities/util";
 
 let hideSidebar: boolean = $state(false)
 export const sidebar = {
@@ -59,12 +60,14 @@ export const convertIntoFilter = (filterString?: string) => {
     delete filter.names
     delete filter.tags
     delete filter.extensions
+    delete filter.durations
 
     if (!filterString?.length) return
 
     const names: string[] = []
     const tags: string[] = []
     const extensions: string[] = []
+    const durations: FilterDuration[] = []
 
     for (const part of filterString.split(';')) {
         const segment = part.trim()
@@ -76,6 +79,10 @@ export const convertIntoFilter = (filterString?: string) => {
         } else if (segment.startsWith(FILTER_PREFIXES.ext)) {
             const value = segment.slice(FILTER_PREFIXES.ext.length).trim()
             if (value) extensions.push(value)
+        } else if (segment.startsWith(FILTER_PREFIXES.dur)) {
+            const value = segment.slice(FILTER_PREFIXES.dur.length).trim()
+            const duration = parseDurationFilter(value)
+            if (duration) durations.push(duration)
         } else {
             names.push(segment)
         }
@@ -84,6 +91,7 @@ export const convertIntoFilter = (filterString?: string) => {
     if (names.length) filter.names = names
     if (tags.length) filter.tags = tags
     if (extensions.length) filter.extensions = extensions
+    if (durations.length) filter.durations = durations
 }
 
 let viewMode: ViewMode = $state('gallery')

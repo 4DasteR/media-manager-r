@@ -124,9 +124,18 @@ export interface FileFilter {
     names?: string[]
     tags?: string[]
     extensions?: string[]
+    durations?: FilterDuration[]
 }
 
 export interface TagsState {
     pageNum: number
     pageSize: number
 }
+
+type FilterDuration =
+    | { type: "Exact"; value: number }
+    | { type: "Range"; value: [number, number] }
+    | { type: "GreaterThan"; value: number }
+    | { type: "GreaterThanEq"; value: number }
+    | { type: "LessThan"; value: number }
+    | { type: "LessThanEq"; value: number }

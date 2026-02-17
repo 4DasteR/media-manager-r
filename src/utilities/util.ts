@@ -1,4 +1,5 @@
 import {STANDARD_RESOLUTIONS, UNIT} from "../constants/general";
+import type {FilterDuration} from "../constants/types";
 
 export const trimText = (text: string, threshold: number = 50): string => {
     return (text.length < threshold) ? text : text.substring(0, threshold) + '...'
@@ -104,4 +105,57 @@ export const fakeProcessing = async <T>(fn: () => Promise<T>, delay?: number): P
 }
 
 export const _ = (..._: any[]) => {
+}
+
+const parseDurationString = (raw: string): number | null => {
+    const pattern = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/
+    const match = raw.match(pattern)
+
+    if (!match || (!match[1] && !match[2] && !match[3])) return null
+
+    const hours = parseInt(match[1] || '0')
+    const minutes = parseInt(match[2] || '0')
+    const seconds = parseInt(match[3] || '0')
+
+    return hours * 3600 + minutes * 60 + seconds
+}
+
+export const parseDurationFilter = (value: string): FilterDuration | null => {
+    if (value.startsWith('>=')) {
+        const seconds = parseDurationString(value.slice(2))
+        if (seconds === null) return null
+        return {type: 'GreaterThanEq', value: seconds}
+    }
+
+    if (value.startsWith('>')) {
+        const seconds = parseDurationString(value.slice(1))
+        if (seconds === null) return null
+        return {type: 'GreaterThan', value: seconds}
+    }
+
+    if (value.startsWith('<=')) {
+        const seconds = parseDurationString(value.slice(2))
+        if (seconds === null) return null
+        return {type: 'LessThanEq', value: seconds}
+    }
+
+    if (value.startsWith('<')) {
+        const seconds = parseDurationString(value.slice(1))
+        if (seconds === null) return null
+        return {type: 'LessThan', value: seconds}
+    }
+
+    // Range: n-m
+    const rangeParts = value.match(/^(.+?)-([^-].*)$/)
+    if (rangeParts) {
+        const from = parseDurationString(rangeParts[1])
+        const to = parseDurationString(rangeParts[2])
+        if (from === null || to === null) return null
+        return {type: 'Range', value: [from, to]}
+    }
+
+    // Exact
+    const seconds = parseDurationString(value)
+    if (seconds === null) return null
+    return {type: 'Exact', value: seconds}
 }

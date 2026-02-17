@@ -57,6 +57,49 @@ impl SortOption {
 }
 
 #[derive(Deserialize)]
+#[serde(tag = "type", content = "value")]
+pub enum FilterDuration {
+    Exact(i64),
+    Range(i64, i64),
+    GreaterThan(i64),
+    GreaterThanEq(i64),
+    LessThan(i64),
+    LessThanEq(i64),
+}
+
+impl FilterDuration {
+    fn to_sql(&self, params: &mut Vec<Value>) -> String {
+        match self {
+            FilterDuration::Exact(n) => {
+                params.push(Value::from(*n));
+                "duration = ?".to_string()
+            }
+            FilterDuration::Range(min, max) => {
+                params.push(Value::from(*min));
+                params.push(Value::from(*max));
+                "duration BETWEEN ? AND ?".to_string()
+            }
+            FilterDuration::GreaterThan(n) => {
+                params.push(Value::from(*n));
+                "duration > ?".to_string()
+            }
+            FilterDuration::GreaterThanEq(n) => {
+                params.push(Value::from(*n));
+                "duration >= ?".to_string()
+            }
+            FilterDuration::LessThan(n) => {
+                params.push(Value::from(*n));
+                "duration < ?".to_string()
+            }
+            FilterDuration::LessThanEq(n) => {
+                params.push(Value::from(*n));
+                "duration <= ?".to_string()
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
 pub struct FileFilter {
     pub image: bool,
     pub video: bool,
@@ -65,6 +108,7 @@ pub struct FileFilter {
     pub names: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
     pub extensions: Option<Vec<String>>,
+    pub durations: Option<Vec<FilterDuration>>,
 }
 
 impl FileFilter {
@@ -75,6 +119,7 @@ impl FileFilter {
             || self.has_values(|f| &f.names)
             || self.has_values(|f| &f.tags)
             || self.has_values(|f| &f.extensions)
+            || self.has_values(|f| &f.durations)
     }
 
     pub fn to_sql(&self) -> (String, Vec<Value>) {
@@ -86,6 +131,7 @@ impl FileFilter {
         self.push_name_filter(&mut conditions, &mut params);
         self.push_tag_filter(&mut conditions, &mut params);
         self.push_favorites_filter(&mut conditions);
+        self.push_duration_filter(&mut conditions, &mut params);
 
         let clause = if conditions.is_empty() {
             String::new()
@@ -96,7 +142,7 @@ impl FileFilter {
         (clause, params)
     }
 
-    fn has_values<F: Fn(&Self) -> &Option<Vec<String>>>(&self, field: F) -> bool {
+    fn has_values<T, F: Fn(&Self) -> &Option<Vec<T>>>(&self, field: F) -> bool {
         field(self).as_ref().is_some_and(|v| !v.is_empty())
     }
 
@@ -124,8 +170,8 @@ impl FileFilter {
             return;
         };
 
-        let ph = placeholders(extensions.len());
-        conditions.push(format!("extension IN ({ph})"));
+        let placeholders = placeholders(extensions.len());
+        conditions.push(format!("extension IN ({placeholders})"));
         params.extend(extensions.iter().cloned().map(Value::from));
     }
 
@@ -176,6 +222,19 @@ impl FileFilter {
             )"
             .to_string(),
         );
+    }
+
+    fn push_duration_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
+        let Some(durations) = self.durations.as_ref().filter(|d| !d.is_empty()) else {
+            return;
+        };
+
+        let clauses: Vec<_> = durations.iter().map(|d| d.to_sql(params)).collect();
+
+        conditions.push(format!(
+            "duration IS NOT NULL AND ({})",
+            clauses.join(" OR ")
+        ));
     }
 
     fn tag_match_clause(tag: &str, params: &mut Vec<Value>) -> &'static str {
