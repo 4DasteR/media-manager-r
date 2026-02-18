@@ -145,7 +145,6 @@ export const parseDurationFilter = (value: string): FilterDuration | null => {
         return {type: 'LessThan', value: seconds}
     }
 
-    // Range: n-m
     const rangeParts = value.match(/^(.+?)-([^-].*)$/)
     if (rangeParts) {
         const from = parseDurationString(rangeParts[1])
@@ -154,7 +153,6 @@ export const parseDurationFilter = (value: string): FilterDuration | null => {
         return {type: 'Range', value: [from, to]}
     }
 
-    // Exact
     const seconds = parseDurationString(value)
     if (seconds === null) return null
     return {type: 'Exact', value: seconds}

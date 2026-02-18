@@ -348,7 +348,16 @@
     <div id="gallery" bind:this={galleryDiv}>
         <div id="gallery-settings">
             <div id="gallery-settings-file">
-                <span class="file-count">{!isFiltered ? 'All files' : 'Filtered'}  ({totalFiles})</span>
+                <span class="file-count">
+                    {#if !isFiltered && !galleryState.fileFilter.only_favorites}
+                        All files
+                    {:else if galleryState.fileFilter.only_favorites}
+                        Favorites
+                    {:else}
+                        Filtered
+                    {/if}
+                    ({totalFiles})
+                </span>
                 <div class="file-filter" class:expanded={galleryState.filterExpanded}>
                     <div class="type-filter">
                         <button onclick={toggleFavorite}>
