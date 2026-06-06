@@ -1,5 +1,4 @@
 use crate::app_state::DbPool;
-use crate::util::get_cpus;
 use ahash::{AHashMap, AHashSet};
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
@@ -19,6 +18,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::Command;
 use std::str::FromStr;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
 use strum::{AsRefStr, EnumString};
@@ -132,6 +132,15 @@ thread_local! {
     static HASH_CTX: RefCell<HashContext> = RefCell::new(HashContext::new());
 }
 
+static DATA_POOL: LazyLock<Arc<rayon::ThreadPool>> = LazyLock::new(|| {
+    Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads((num_cpus::get_physical() * 4 / 5).max(1))
+            .build()
+            .expect("Failed to create thumbnail thread pool"),
+    )
+});
+
 const DB_PATH: &str = "data/data.db";
 const HASH_HEAD_SIZE: u64 = 1024 * 1024;
 const HASH_TAIL_SIZE: u64 = 64 * 1024;
@@ -244,8 +253,7 @@ pub fn sync_database_with_filesystem(
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
-    let mut all_paths: Vec<String> = dirs.par_iter().flat_map(|dir| read_dir(dir)).collect();
-    all_paths.sort();
+    let all_paths: Vec<String> = dirs.par_iter().flat_map(|dir| walk_dir(dir)).collect();
 
     let scanned_files: HashMap<String, ScannedFile, ahash::RandomState> = all_paths
         .into_par_iter()
@@ -265,15 +273,13 @@ pub fn sync_database_with_filesystem(
     }
 
     let to_delete: Vec<String> = db_paths
-        .par_iter()
-        .filter(|p| !scanned_files.contains_key(*p))
-        .cloned()
+        .into_iter()
+        .filter(|p| !scanned_files.contains_key(p))
         .collect();
 
     let tx = conn.transaction()?;
 
     if !to_insert.is_empty() {
-        to_insert.sort_by(|a, b| a.path.cmp(&b.path));
         let new_metadata = into_file_metadata(&to_insert);
         if !new_metadata.is_empty() {
             insert_to_db(&tx, &new_metadata)?;
@@ -281,7 +287,6 @@ pub fn sync_database_with_filesystem(
     }
 
     if !to_update.is_empty() {
-        to_update.sort_by(|a, b| a.path.cmp(&b.path));
         let changed_metadata = into_file_metadata(&to_update);
         if !changed_metadata.is_empty() {
             update_in_db(&tx, &changed_metadata)?;
@@ -297,10 +302,12 @@ pub fn sync_database_with_filesystem(
 }
 
 fn into_file_metadata(scanned_files: &[&ScannedFile]) -> Vec<FileMetadata> {
-    scanned_files
-        .par_iter()
-        .filter_map(|scanned| get_metadata(scanned).ok())
-        .collect()
+    DATA_POOL.install(|| {
+        scanned_files
+            .par_iter()
+            .filter_map(|scanned| get_metadata(scanned).ok())
+            .collect()
+    })
 }
 
 fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
@@ -310,8 +317,7 @@ fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
         let sql = format!(
             "INSERT INTO files
             (path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
-            VALUES {}",
-            values_placeholders
+            VALUES {values_placeholders}"
         );
 
         let mut params = Vec::with_capacity(chunk.len() * 11);
@@ -329,7 +335,7 @@ fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
             params.push(&file.modified_at as &dyn ToSql);
         }
 
-        tx.execute(&sql, &params[..])?;
+        tx.execute(&sql, params.as_slice())?;
     }
     Ok(())
 }
@@ -508,8 +514,8 @@ fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u
 }
 
 pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomState> {
-    read_dir(thumbnails_dir)
-        .par_iter()
+    walk_dir(thumbnails_dir)
+        .iter()
         .filter_map(|entry| {
             let path = Path::new(entry);
 
@@ -531,9 +537,12 @@ pub fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
         .unwrap_or(0)
 }
 
-pub fn read_dir(path: &str) -> Vec<String> {
+pub fn walk_dir(path: &str) -> Vec<String> {
     WalkDir::new(path)
-        .parallelism(jwalk::Parallelism::RayonNewPool(get_cpus()))
+        .parallelism(jwalk::Parallelism::RayonExistingPool {
+            pool: DATA_POOL.clone(),
+            busy_timeout: None,
+        })
         .skip_hidden(true)
         .into_iter()
         .filter_map(|entry| entry.ok())
