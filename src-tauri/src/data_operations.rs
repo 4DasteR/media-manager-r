@@ -56,7 +56,7 @@ pub fn move_files(from_path: &str, to_path: &str) -> Result<(), DataSyncError> {
         )));
     }
 
-    let source_content = crate::data_sync::read_dir(from_path);
+    let source_content = crate::data_sync::walk_dir(from_path);
 
     if source_content.is_empty() {
         return Err(DataSyncError::Other(format!(

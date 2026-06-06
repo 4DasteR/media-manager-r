@@ -309,6 +309,10 @@ impl AppState {
         })
     }
 
+    fn map_row_to_string_number(row: &rusqlite::Row) -> rusqlite::Result<(String, u64)> {
+        Ok((row.get(0)?, row.get(1)?))
+    }
+
     fn collect_query<T, P, F>(
         &self,
         query: &str,
@@ -349,9 +353,9 @@ impl AppState {
             "SELECT
                 f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
                 f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
-                (SELECT GROUP_CONCAT(t.name, '\x1F') 
-                 FROM files_tags ft 
-                 JOIN tags t ON ft.tag_id = t.id 
+                (SELECT GROUP_CONCAT(t.name, '\x1F')
+                 FROM files_tags ft
+                 JOIN tags t ON ft.tag_id = t.id
                  WHERE ft.file_id = f.id
                 ) as tag_names
             FROM files f
@@ -374,14 +378,14 @@ impl AppState {
             SELECT
                 f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
                 f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
-                (SELECT GROUP_CONCAT(t.name, '\x1F') 
-                 FROM files_tags ft 
-                 INNER JOIN tags t ON ft.tag_id = t.id 
+                (SELECT GROUP_CONCAT(t.name, '\x1F')
+                 FROM files_tags ft
+                 INNER JOIN tags t ON ft.tag_id = t.id
                  WHERE ft.file_id = f.id
                 ) as tag_names,
-                (SELECT GROUP_CONCAT(c.name, '\x1F') 
-                 FROM files_containers fc 
-                 INNER JOIN containers c ON fc.container_id = c.id 
+                (SELECT GROUP_CONCAT(c.name, '\x1F')
+                 FROM files_containers fc
+                 INNER JOIN containers c ON fc.container_id = c.id
                  WHERE fc.file_id = f.id
                 ) as container_names
             FROM files f
@@ -441,29 +445,33 @@ impl AppState {
 
     pub fn get_tags_with_count_paged(
         &self,
-        page_num: usize,
-        page_size: usize,
+        page_num: u64,
+        page_size: u64,
         search: Option<&str>,
     ) -> Result<HashMap<String, u64>, StateError> {
         let offset = page_num.saturating_sub(1) * page_size;
         let search = SearchClause::new(search);
 
         let query = format!(
-            "SELECT name, COUNT(tag_id)
-             FROM tags
-             LEFT JOIN files_tags ON tag_id = id
+            "SELECT t.name, COUNT(ft.tag_id)
+             FROM tags t
+             LEFT JOIN files_tags ft ON ft.tag_id = t.id
              {}
-             GROUP BY id
-             ORDER BY name COLLATE NOCASE ASC
+             GROUP BY t.id
+             ORDER BY t.name COLLATE NOCASE ASC
              LIMIT ? OFFSET ?",
             search.as_sql_str()
         );
 
-        let mapper = |row: &rusqlite::Row| Ok((row.get::<_, String>(0)?, row.get::<_, u64>(1)?));
-
         let rows: Vec<(String, u64)> = match search.0 {
-            Some(s) => self.collect_query(&query, params![s, page_size, offset], mapper)?,
-            None => self.collect_query(&query, [page_size, offset], mapper)?,
+            Some(s) => self.collect_query(
+                &query,
+                params![s, page_size, offset],
+                Self::map_row_to_string_number,
+            )?,
+            None => {
+                self.collect_query(&query, [page_size, offset], Self::map_row_to_string_number)?
+            }
         };
 
         Ok(rows.into_iter().collect())

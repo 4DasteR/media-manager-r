@@ -82,7 +82,7 @@ const MAX_HEIGHT: u32 = 450;
 pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
 
 fn get_output_path(hash: &str, output_dir: &str) -> PathBuf {
-    Path::new(output_dir).join(format!("{}.webp", hash))
+    Path::new(output_dir).join(format!("{hash}.webp"))
 }
 
 fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
@@ -269,7 +269,7 @@ pub fn generate_thumbnail_from_audio(
         })
         .ok_or("No embedded picture found in audio file")?;
 
-    let img = image::load_from_memory(picture.data()).map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(picture.data())?;
     process_and_save_thumbnail(img, hash, thumbnail_dir)
 }
 
@@ -289,11 +289,11 @@ pub fn generate_thumbnail(
 
 pub fn delete_thumbnail(thumbnail_dir: &str, hashes: Vec<String>) -> Result<(), ThumbnailError> {
     let delete_file = |hash: &String| -> Result<(), ThumbnailError> {
-        let path = format!("{}/{}.webp", thumbnail_dir, hash);
+        let path = format!("{thumbnail_dir}/{hash}.webp");
         match fs::remove_file(path) {
             Ok(_) => Ok(()),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(ThumbnailError::from(e)),
+            Err(e) => Err(e.into()),
         }
     };
 
