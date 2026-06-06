@@ -7,19 +7,15 @@ use ahash::AHashSet;
 use rayon::iter::IntoParallelIterator;
 use rayon::iter::ParallelIterator;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 use tauri::{Emitter, Manager};
 
-static THUMBNAIL_POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
-
-fn get_thumbnail_pool() -> &'static rayon::ThreadPool {
-    THUMBNAIL_POOL.get_or_init(|| {
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(get_cpus())
-            .build()
-            .expect("Failed to create thumbnail thread pool")
-    })
-}
+static THUMBNAIL_POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(get_cpus())
+        .build()
+        .expect("Failed to create thumbnail thread pool")
+});
 
 pub async fn sync(
     app_handle: &tauri::AppHandle,
@@ -85,9 +81,7 @@ pub async fn sync(
         let _ = app_handle_clone.emit("thumbnail-generation", "start");
         let start_time = std::time::Instant::now();
 
-        let pool = get_thumbnail_pool();
-
-        pool.install(|| {
+        THUMBNAIL_POOL.install(|| {
             tasks.into_par_iter().for_each(|(path, hash, media)| {
                 let _ = generate_thumbnail(&path, &media, &hash, &thumbnails_dir_clone);
             });
