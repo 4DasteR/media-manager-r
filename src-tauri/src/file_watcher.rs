@@ -1,12 +1,12 @@
 use crate::app_state::AppState;
-use crate::data_sync;
+use crate::util::emit_sync_completed;
 use notify::EventKind::*;
 use notify::RecursiveMode;
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
 use std::path::Path;
 use std::time::Duration;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 #[derive(thiserror::Error, Debug)]
 pub enum FileWatcherError {
@@ -51,14 +51,7 @@ impl FileWatcherManager {
 
                     if has_relevant_events {
                         if let Ok(mut conn) = pool_clone.get() {
-                            match data_sync::sync_database_with_filesystem(&mut conn, &dirs_clone) {
-                                Ok(_) => {
-                                    let _ = app_handle.emit("sync-completed", true);
-                                }
-                                Err(_) => {
-                                    let _ = app_handle.emit("sync-completed", false);
-                                }
-                            }
+                            emit_sync_completed(&app_handle, &mut conn, &dirs_clone)
                         }
                     }
                 }
@@ -67,7 +60,7 @@ impl FileWatcherManager {
                 }
             },
         )?;
-        
+
         for dir in &directories {
             let path = Path::new(dir);
             if path.exists() && path.is_dir() {

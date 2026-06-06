@@ -1,5 +1,8 @@
 use crate::application_error::ApplicationError;
-use tauri::Manager;
+use crate::data_sync;
+use r2d2::PooledConnection;
+use r2d2_sqlite::SqliteConnectionManager;
+use tauri::{Emitter, Manager};
 
 pub fn get_dir_or_app_data(
     dir: &Option<String>,
@@ -25,4 +28,19 @@ pub fn get_dir_or_app_data(
 
 pub fn get_cpus() -> usize {
     (num_cpus::get_physical() * 3 / 5).max(1)
+}
+
+pub fn emit_sync_completed(
+    app_handle: &tauri::AppHandle,
+    conn: &mut PooledConnection<SqliteConnectionManager>,
+    dirs: &[String],
+) {
+    match data_sync::sync_database_with_filesystem(conn, dirs) {
+        Ok(_) => {
+            let _ = app_handle.emit("sync-completed", true);
+        }
+        Err(_) => {
+            let _ = app_handle.emit("sync-completed", false);
+        }
+    }
 }

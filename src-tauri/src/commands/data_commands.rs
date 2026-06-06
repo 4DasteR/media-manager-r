@@ -1,9 +1,10 @@
 use crate::app_state::{AppState, FileFilter, SortOption};
 use crate::application_error::ApplicationError;
+use crate::data_operations;
 use crate::data_sync::{FileMetadataExtended, FileMetadataWithTags};
 use crate::tags_operations;
 use crate::tags_operations::Tag;
-use crate::{data_operations, data_sync};
+use crate::util::emit_sync_completed;
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
@@ -65,8 +66,8 @@ pub fn get_tags_like(state: tauri::State<AppState>, like: String, limit: Option<
 #[tauri::command]
 pub fn get_tags_with_count_paged(
     state: tauri::State<AppState>,
-    page_num: usize,
-    page_size: usize,
+    page_num: u64,
+    page_size: u64,
     search: Option<String>,
 ) -> HashMap<String, u64> {
     state
@@ -236,14 +237,7 @@ pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> 
             }
         };
 
-        match data_sync::sync_database_with_filesystem(&mut conn, &settings_dirs) {
-            Ok(_) => {
-                let _ = app_handle.emit("sync-completed", true);
-            }
-            Err(_) => {
-                let _ = app_handle.emit("sync-completed", false);
-            }
-        }
+        emit_sync_completed(&app_handle, &mut conn, &settings_dirs);
         DATA_SYNC_FLAG.store(false, Ordering::Relaxed);
     });
 
