@@ -21,6 +21,9 @@ pub enum ApplicationError {
     Tag(crate::tags_operations::TagError),
 
     #[error(transparent)]
+    Container(crate::containers_operations::ContainerError),
+
+    #[error(transparent)]
     Io(io::Error),
 
     #[error("{0}")]
@@ -66,6 +69,12 @@ impl From<crate::config_loader::ConfigError> for ApplicationError {
 impl From<crate::tags_operations::TagError> for ApplicationError {
     fn from(err: crate::tags_operations::TagError) -> Self {
         ApplicationError::Tag(err)
+    }
+}
+
+impl From<crate::containers_operations::ContainerError> for ApplicationError {
+    fn from(err: crate::containers_operations::ContainerError) -> Self {
+        ApplicationError::Container(err)
     }
 }
 
@@ -147,6 +156,11 @@ impl serde::Serialize for ApplicationError {
             },
             ApplicationError::Tag(e) => ErrorResponse {
                 error_type: "Tag".to_string(),
+                message: e.to_string(),
+                source: e.source().map(|s| s.to_string()),
+            },
+            ApplicationError::Container(e) => ErrorResponse {
+                error_type: "Container".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },

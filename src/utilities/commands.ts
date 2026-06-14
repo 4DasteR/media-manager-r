@@ -131,6 +131,18 @@ export const importTagsToFile = (fileId: number, importPath: string): Promise<Re
 export const removeTagFromFile = (fileId: number, tagId: number): Promise<Result<null>> =>
     invokeWithResult('remove_tag_from_file', {fileId, tagId})
 
+export const addContainer = (container: string): Promise<Result<null>> =>
+    invokeWithResult("add_container", {container})
+
+export const deleteContainer = (container: string): Promise<Result<null>> =>
+    invokeWithResult("delete_container", {container})
+
+export const addContainerToFile = (fileId: number, containerId: number): Promise<Result<null>> =>
+    invokeWithResult("add_container_to_file", {fileId, containerId})
+
+export const removeContainerFromFile = (fileId: number, containerId: number): Promise<Result<null>> =>
+    invokeWithResult('remove_container_from_file', {fileId, containerId})
+
 export const flipFileFavorited = (fileId: number, isFavorited: boolean): Promise<Result<null>> =>
     invokeWithResult('flip_file_favorited', {fileId, isFavorited})
 

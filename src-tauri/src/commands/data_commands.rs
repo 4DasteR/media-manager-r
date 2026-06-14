@@ -1,10 +1,10 @@
 use crate::app_state::{AppState, FileFilter, SortOption};
 use crate::application_error::ApplicationError;
-use crate::data_operations;
 use crate::data_sync::{FileMetadataExtended, FileMetadataWithTags};
 use crate::tags_operations;
 use crate::tags_operations::Tag;
-use crate::util::emit_sync_completed;
+use crate::util::sync_app_data;
+use crate::{containers_operations, data_operations};
 use std::collections::HashMap;
 use std::fs;
 use std::fs::File;
@@ -77,7 +77,9 @@ pub fn get_tags_with_count_paged(
 
 #[tauri::command]
 pub fn get_total_tags_count(state: tauri::State<AppState>, search: Option<String>) -> u64 {
-    state.get_total_tags_count(search.as_deref()).unwrap_or(0)
+    state
+        .get_total_table_count("tags", search.as_deref())
+        .unwrap_or(0)
 }
 
 #[tauri::command]
@@ -153,6 +155,71 @@ pub fn remove_tag_from_file(
     };
     tags_operations::remove_tag_from_file(&conn, file_id, tag_id)?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn add_container(
+    state: tauri::State<AppState>,
+    container: String,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    containers_operations::insert_container_into_db(&conn, container)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_container(
+    state: tauri::State<AppState>,
+    container: String,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    containers_operations::delete_container_from_db(&conn, container)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn add_container_to_file(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    container_id: u64,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    containers_operations::add_container_to_file(&conn, file_id, container_id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remove_container_from_file(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    container_id: u64,
+) -> Result<(), ApplicationError> {
+    let pool = state.pool.clone();
+    let conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(e) => return Err(ApplicationError::Other(e.to_string())),
+    };
+    containers_operations::remove_container_from_file(&conn, file_id, container_id)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_total_containers_count(state: tauri::State<AppState>, search: Option<String>) -> u64 {
+    state
+        .get_total_table_count("containers", search.as_deref())
+        .unwrap_or(0)
 }
 
 #[tauri::command]
@@ -237,7 +304,7 @@ pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> 
             }
         };
 
-        emit_sync_completed(&app_handle, &mut conn, &settings_dirs);
+        sync_app_data(&app_handle, &mut conn, &settings_dirs);
         DATA_SYNC_FLAG.store(false, Ordering::Relaxed);
     });
 
