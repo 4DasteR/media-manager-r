@@ -1,10 +1,10 @@
 use crate::app_state::AppState;
-use crate::util::emit_sync_completed;
+use crate::util::sync_app_data;
 use notify::EventKind::*;
 use notify::RecursiveMode;
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::Manager;
 
@@ -19,7 +19,7 @@ pub enum FileWatcherError {
 
 pub struct FileWatcherManager {
     debouncer: Option<Debouncer<notify::RecommendedWatcher, FileIdMap>>,
-    watched_directories: Vec<String>,
+    watched_directories: Vec<PathBuf>,
 }
 
 impl FileWatcherManager {
@@ -38,20 +38,36 @@ impl FileWatcherManager {
         self.stop();
         let state: tauri::State<AppState> = app_handle.state();
         let pool_clone = state.pool.clone();
-        let dirs_clone = directories.clone();
+
+        let valid_dirs: Vec<PathBuf> = directories
+            .into_iter()
+            .map(PathBuf::from)
+            .filter(|p| p.exists() && p.is_dir())
+            .collect();
+
+        if valid_dirs.is_empty() {
+            return Ok(());
+        }
+
+        let valid_dirs_clone = valid_dirs.clone();
 
         let mut debouncer = new_debouncer(
-            Duration::from_millis(200),
+            Duration::from_millis(500),
             None,
             move |result: DebounceEventResult| match result {
                 Ok(events) => {
                     let has_relevant_events = events
                         .iter()
-                        .any(|event| matches!(event.kind, Create(_) | Modify(_) | Remove(_)));
+                        .any(|event| matches!(event.kind, Create(_) | Modify(_) | Remove(_) | Any));
 
                     if has_relevant_events {
+                        let dirs_strings: Vec<String> = valid_dirs_clone
+                            .iter()
+                            .map(|p| p.to_string_lossy().into_owned())
+                            .collect();
+
                         if let Ok(mut conn) = pool_clone.get() {
-                            emit_sync_completed(&app_handle, &mut conn, &dirs_clone)
+                            sync_app_data(&app_handle, &mut conn, &dirs_strings)
                         }
                     }
                 }
@@ -61,14 +77,14 @@ impl FileWatcherManager {
             },
         )?;
 
-        for dir in &directories {
+        for dir in &valid_dirs {
             let path = Path::new(dir);
             if path.exists() && path.is_dir() {
                 debouncer.watch(path, RecursiveMode::Recursive)?;
             }
         }
 
-        self.watched_directories = directories;
+        self.watched_directories = valid_dirs;
         self.debouncer = Some(debouncer);
         Ok(())
     }
