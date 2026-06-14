@@ -108,6 +108,7 @@ struct DbFilePiece {
 
 struct ScannedFile {
     path: String,
+    hash: String,
     mime_type: String,
     size: u64,
     created_at: u64,
@@ -401,9 +402,6 @@ struct FileProperties {
 }
 
 fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
-    let mut file = File::open(&scanned.path)?;
-    let hash = compute_content_hash(&mut file, scanned.size)?;
-
     let media_type = match scanned.mime_type.split('/').next().unwrap_or("") {
         "image" => MediaType::Image,
         "video" => MediaType::Video,
@@ -430,7 +428,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
 
     Ok(FileMetadata {
         path: scanned.path.clone(),
-        hash,
+        hash: scanned.hash.clone(),
         media_type,
         mime_type: scanned.mime_type.clone(),
         size: scanned.size,
@@ -562,9 +560,13 @@ fn scan_multimedia_file(path: String) -> Option<ScannedFile> {
         || mime_type.starts_with("audio/")
     {
         let metadata = file.metadata().ok()?;
+        let size = metadata.len();
+
+        let hash = compute_content_hash(&mut file, size).ok()?;
 
         Some(ScannedFile {
             path,
+            hash,
             mime_type: mime_type.to_string(),
             size: metadata.len(),
             created_at: get_timestamp_in_secs(metadata.created()),
