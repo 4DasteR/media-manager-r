@@ -9,6 +9,7 @@ mod tags_operations;
 mod thumbnail_gen;
 mod thumbnail_sync;
 mod util;
+mod containers_operations;
 
 use crate::app_state::AppState;
 use crate::commands::data_commands::*;
@@ -87,6 +88,11 @@ pub fn run() {
             get_total_tags_count,
             import_tags_to_file,
             flip_file_favorited,
+            add_container,
+            delete_container,
+            add_container_to_file,
+            remove_container_from_file,
+            get_total_containers_count,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
