@@ -245,12 +245,13 @@ impl FileFilter {
             return "t.name = ?";
         }
 
-        params.push(Value::from(trimmed.to_string()));
+        let sanitized = trimmed.replace('%', "\\%").replace('_', "\\_");
+        params.push(Value::from(sanitized.to_string()));
 
         match (tag.starts_with('*'), tag.ends_with('*')) {
-            (true, true) => "t.name LIKE '%' || ? || '%'",
-            (true, false) => "t.name LIKE '%' || ?",
-            (false, true) => "t.name LIKE ? || '%'",
+            (true, true) => "t.name LIKE '%' || ? || '%' ESCAPE '\\'",
+            (true, false) => "t.name LIKE '%' || ? ESCAPE '\\'",
+            (false, true) => "t.name LIKE ? || '%' ESCAPE '\\'",
             (false, false) => "t.name = ?",
         }
     }
@@ -346,7 +347,7 @@ impl AppState {
         sort_option: SortOption,
         file_filter: FileFilter,
     ) -> Result<Vec<FileMetadataWithTags>, StateError> {
-        let offset = page_num.saturating_sub(1) * page_size;
+        let offset = page_num.saturating_sub(1).saturating_mul(page_size);
         let (where_clause, mut params) = file_filter.to_sql();
 
         let query = format!(
@@ -449,7 +450,7 @@ impl AppState {
         page_size: u64,
         search: Option<&str>,
     ) -> Result<HashMap<String, u64>, StateError> {
-        let offset = page_num.saturating_sub(1) * page_size;
+        let offset = page_num.saturating_sub(1).saturating_mul(page_size);
         let search = SearchClause::new(search);
 
         let query = format!(
@@ -477,11 +478,11 @@ impl AppState {
         Ok(rows.into_iter().collect())
     }
 
-    pub fn get_total_tags_count(&self, search: Option<&str>) -> Result<u64, StateError> {
+    pub fn get_total_table_count(&self, table_name: &str, search: Option<&str>) -> Result<u64, StateError> {
         let conn = self.pool.get()?;
         let search = SearchClause::new(search);
 
-        let query = format!("SELECT COUNT(*) FROM tags {}", search.as_sql_str());
+        let query = format!("SELECT COUNT(*) FROM {table_name} {}", search.as_sql_str());
         let mut stmt = conn.prepare_cached(&query)?;
         let count: u64 = match search.0 {
             Some(s) => stmt.query_row([s], |row| row.get(0)),
