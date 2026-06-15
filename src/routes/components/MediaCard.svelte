@@ -3,8 +3,10 @@
     import * as CMD from "../../utilities/commands"
     import type {MediaFile} from '../../constants/types'
     import {
-        formatDuration, formatPath,
-        formatResolution, makeBlobURL,
+        formatDuration,
+        formatPath,
+        formatResolution,
+        makeBlobURL,
         trimText,
         upperFirstLetter,
         upperFirstLetterInWords

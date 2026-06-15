@@ -3,10 +3,12 @@
     import Sidebar from "../../fragments/Sidebar.svelte";
     import {onMount} from "svelte";
     import {goto} from "$app/navigation";
-    import {view, tagsState, convertIntoFilter, galleryState} from "../../stores/general.svelte";
+    import {convertIntoFilter, galleryState, settingsState, tagsState, view} from "../../stores/general.svelte";
     import {addTag, getTagsWithCountPaged, getTotalTagsCount} from "../../utilities/commands";
-    import {upperFirstLetterInWords, createDebounce} from "../../utilities/util";
+    import {createDebounce, upperFirstLetterInWords} from "../../utilities/util";
     import {TAG_LAYOUT} from "../../constants/tags";
+    import SettingsWindow from "../../fragments/SettingsWindow.svelte";
+    import {setupSync} from "../../stores/sync.svelte";
 
     let allTagsWithCount: Record<string, number> | undefined = $state()
     let newTagValue: string | undefined = $state()
@@ -204,6 +206,16 @@
             debouncedPageNav.cancel()
         }
     })
+
+    $effect(() => {
+        const cleanupPromise = setupSync()
+
+        return () => {
+            cleanupPromise.then(cleanupFn => {
+                if (cleanupFn) cleanupFn()
+            }).catch(console.error)
+        }
+    })
 </script>
 
 {#snippet pageButton(page: number)}
@@ -289,6 +301,10 @@
         </div>
     </main>
 </div>
+
+{#if settingsState.isOpened}
+    <SettingsWindow/>
+{/if}
 
 <style lang="scss">
   @mixin size($width, $height: $width) {

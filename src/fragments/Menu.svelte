@@ -1,6 +1,6 @@
 <script lang="ts">
     import '../global.scss'
-    import {sidebar, galleryState, resetFilter, view} from "../stores/general.svelte";
+    import {galleryState, resetFilter, sidebar, view} from "../stores/general.svelte";
 
     const resetPage = () => {
         if (view.isGallery) {

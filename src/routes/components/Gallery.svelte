@@ -1,17 +1,18 @@
 <script lang="ts">
     import "../../global.scss"
-    import type {FileFilter, MediaFile, Settings, SortOption} from "../../constants/types"
+    import type {FileFilter, MediaFile, SortOption} from "../../constants/types"
     import MediaCard from "./MediaCard.svelte"
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
     import {onMount} from 'svelte'
     import * as CMD from "../../utilities/commands"
-    import {galleryState, filterToggle, view, convertIntoFilter} from "../../stores/general.svelte"
+    import {convertIntoFilter, filterToggle, galleryState, settingsState, view} from "../../stores/general.svelte"
     import {createDebounce, makeBlobURL} from "../../utilities/util"
     import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery"
+    import SettingsWindow from "../../fragments/SettingsWindow.svelte";
+    import {syncState} from "../../stores/sync.svelte";
 
     //Logic
-    let mediaFileDataArr: MediaFile[] = $state([])
-    let settings: Settings | undefined = $state()
+    let mediaFileDataArr: MediaFile[] | undefined = $state()
     let totalFiles: number = $state(0)
     let thumbnailsLoaded: boolean = $state(false);
 
@@ -84,6 +85,7 @@
     }
 
     const loadThumbnails = async () => {
+        if (!mediaFileDataArr) return
         if (mediaFileDataArr.length === 0) return
         const result = await CMD.readThumbnails(mediaFileDataArr.map(f => f.hash))
         if (result.success) {
@@ -108,8 +110,7 @@
     }
 
     const loadInitialData = async () => {
-        const [settingsResult] = await Promise.all([CMD.getSettings(), getTotalFilesData()])
-        if (settingsResult.success) settings = settingsResult.data
+        await getTotalFilesData()
     }
 
     const setPage = (page: number) => {
@@ -223,11 +224,12 @@
     })
 
     $effect(() => {
+        const _ = syncState.areFilesSynced
         getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption, galleryState.fileFilter).then(() => getTotalFilesData())
     })
 
     $effect(() => {
-        if (mediaFileDataArr.length > 0) {
+        if (mediaFileDataArr && mediaFileDataArr.length > 0) {
             loadThumbnails()
         }
     })
@@ -305,21 +307,12 @@
 
     $effect(() => {
         let mounted = true
-        let unlistenSync: UnlistenFn | undefined
         let unlistenThumbnail: UnlistenFn | undefined
 
         const setup = async () => {
-            unlistenSync = await listen('sync-completed', async (event) => {
-                if (!mounted || !event.payload) return
-                await Promise.all([
-                    getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption, galleryState.fileFilter),
-                    syncThumbnails(),
-                    getTotalFilesData()
-                ])
-            })
-
             unlistenThumbnail = await listen('thumbnail-generation', async (event) => {
                 if (!mounted || event.payload !== 'finish') return
+                syncState.areThumbnailsSynced = true
                 await loadThumbnails()
             })
         }
@@ -328,7 +321,6 @@
 
         return () => {
             mounted = false
-            unlistenSync?.()
             unlistenThumbnail?.()
         }
     })
@@ -344,7 +336,7 @@
     <span class="ellipsis">...</span>
 {/snippet}
 
-{#if settings}
+{#if mediaFileDataArr}
     <div id="gallery" bind:this={galleryDiv}>
         <div id="gallery-settings">
             <div id="gallery-settings-file">
@@ -404,6 +396,12 @@
                         </svg>
                     </button>
                 </div>
+                {#if !syncState.areFilesSynced}
+                    <div class="syncing-process">Syncing...</div>
+                {/if}
+                {#if syncState.areFilesSynced && !syncState.areThumbnailsSynced}
+                    <div class="syncing-process">Generating thumbnails</div>
+                {/if}
             </div>
             <div class="dropdown" class:open={dropdownOpen} bind:this={dropdownRef}>
                 <button class="dropdown-trigger" class:open={dropdownOpen} bind:this={dropdownTriggerRef}
@@ -484,6 +482,10 @@
             </div>
         {/each}
     </div>
+{/if}
+
+{#if settingsState.isOpened}
+    <SettingsWindow/>
 {/if}
 
 <style lang="scss">
@@ -917,6 +919,38 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  .syncing-process {
+    $spinner-color: var(--color-text);
+    @include flex(row, flex-start, center);
+    margin-left: 1vw;
+    padding: 0.4vw 0.8vw;
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 1vw;
+    font-size: 0.9vw;
+    font-weight: 500;
+    color: $spinner-color;
+    gap: 0.5vw;
+
+    &::before {
+      content: '';
+      @include size(1vw);
+      border: 2px solid rgba(59, 130, 246, 0.2);
+      border-top-color: $spinner-color;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+  }
+
+  @keyframes spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
     }
   }
 </style>

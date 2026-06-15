@@ -12,10 +12,6 @@ export const sidebar = {
     },
 }
 
-export const syncState = $state({
-    isSynced: false
-})
-
 export const galleryState: GalleryState = $state({
     pageNum: 1,
     pageSize: 12,
@@ -30,6 +26,11 @@ export const galleryState: GalleryState = $state({
 export const tagsState: TagsState = $state({
     pageNum: 1,
     pageSize: 150
+})
+
+export const containersState = $state({
+    pageNum: 1,
+    pageSize: 50,
 })
 
 export const resetFilter = () => {
@@ -103,9 +104,6 @@ export const view = {
     get isTags() {
         return viewMode === 'tags'
     },
-    get isSettings() {
-        return viewMode === 'settings'
-    },
     get isContainers() {
         return viewMode === 'containers'
     },
@@ -119,10 +117,17 @@ export const view = {
     setContainers() {
         viewMode = 'containers'
     },
-    setSettings() {
-        viewMode = 'settings'
-    },
     clear() {
         viewMode = null
+    },
+}
+
+let settingsOpen: boolean = $state(false)
+export const settingsState = {
+    get isOpened() {
+        return settingsOpen
+    },
+    toggle() {
+        settingsOpen = !settingsOpen
     },
 }

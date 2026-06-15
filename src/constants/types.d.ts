@@ -26,6 +26,11 @@ export interface Tag {
     name: string
 }
 
+export interface Container {
+    container_id: number
+    name: string
+}
+
 interface MediaFileBase {
     file_id: number
     path: string
@@ -72,7 +77,6 @@ export type Theme = "light" | "dark" | "warm"
 
 export interface Settings {
     directories: string[]
-    page_size: number
     theme: Theme
     thumbnails_dir?: string
 }

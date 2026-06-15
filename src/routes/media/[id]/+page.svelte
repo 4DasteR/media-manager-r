@@ -8,9 +8,10 @@
     import Sidebar from "../../../fragments/Sidebar.svelte";
     import Menu from "../../../fragments/Menu.svelte";
     import PopupWindow from '../components/PopupWindow.svelte'
-    import {convertIntoFilter, galleryState, resetFilter, view} from "../../../stores/general.svelte";
+    import {convertIntoFilter, galleryState, resetFilter, settingsState, view} from "../../../stores/general.svelte";
     import {
-        createDebounce, fakeProcessing,
+        createDebounce,
+        fakeProcessing,
         formatDuration,
         formatPath,
         formatSize,
@@ -21,6 +22,8 @@
     import {openPath} from "@tauri-apps/plugin-opener";
     import {open} from '@tauri-apps/plugin-dialog'
     import {BaseDirectory, writeTextFile} from "@tauri-apps/plugin-fs";
+    import SettingsWindow from "../../../fragments/SettingsWindow.svelte";
+    import {setupSync} from "../../../stores/sync.svelte";
 
     let mediaFile: MediaFileExtended | undefined = $state()
     let posterURL: string | undefined = $state()
@@ -281,6 +284,16 @@
         if (deleted) goto('/', {replaceState: true})
     })
 
+    $effect(() => {
+        const cleanupPromise = setupSync()
+
+        return () => {
+            cleanupPromise.then(cleanupFn => {
+                if (cleanupFn) cleanupFn()
+            }).catch(console.error)
+        }
+    })
+
     onDestroy(() => {
         if (posterURL) URL.revokeObjectURL(posterURL)
         searchTags.cancel()
@@ -361,7 +374,7 @@
                         <span>File size: {formatSize(mediaFile.size)}</span>
                         <span>Created: {mediaFile.created_at.toLocaleString()}</span>
                         <span>Modified: {mediaFile.modified_at.toLocaleString()}</span>
-                        {#if resolution}<span>Size: {resolution}</span>{/if}
+                        {#if resolution}<span>Size: {resolution} px</span>{/if}
                         {#if duration}<span>Duration: {duration}</span>{/if}
                     </div>
 
@@ -428,6 +441,10 @@
             </button>
         {/each}
     </div>
+{/if}
+
+{#if settingsState.isOpened}
+    <SettingsWindow/>
 {/if}
 
 <style lang="scss">

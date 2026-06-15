@@ -1,6 +1,6 @@
 <script lang="ts">
     import '../global.scss'
-    import {galleryState, resetFilter, sidebar, view} from "../stores/general.svelte";
+    import {galleryState, resetFilter, settingsState, sidebar, view} from "../stores/general.svelte";
 
     const resetPage = () => {
         if (view.isGallery) {
@@ -22,9 +22,9 @@
             <a href="/containers" class="sidebar-btn" id="containers-btn" class:selected={view.isContainers}>
                 <img src="/assets/sidebar/containers.svg" alt="container"/>
             </a>
-            <a class="sidebar-btn" id="settings-btn" class:selected={view.isSettings}>
+            <button class="sidebar-btn" id="settings-btn" class:selected={settingsState.isOpened} onclick={settingsState.toggle}>
                 <img src="/assets/sidebar/settings.svg" alt="set"/>
-            </a>
+            </button>
         </nav>
     </div>
 </div>

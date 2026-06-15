@@ -1,9 +1,13 @@
 import {invoke} from "@tauri-apps/api/core"
 import type {
     ApplicationError,
-    FileFilter, FilesCountResult,
-    MediaFile, MediaFileExtended,
-    MediaFileRaw, MediaFileExtendedRaw,
+    Container,
+    FileFilter,
+    FilesCountResult,
+    MediaFile,
+    MediaFileExtended,
+    MediaFileExtendedRaw,
+    MediaFileRaw,
     Result,
     Settings,
     SortOption,
@@ -130,6 +134,19 @@ export const importTagsToFile = (fileId: number, importPath: string): Promise<Re
 
 export const removeTagFromFile = (fileId: number, tagId: number): Promise<Result<null>> =>
     invokeWithResult('remove_tag_from_file', {fileId, tagId})
+
+export const getContainersLike = (like: string, limit?: number): Promise<Container[]> =>
+    invoke('get_containers_like', {like, limit})
+
+export const getContainersWithCountPaged = (
+    pageNum: number,
+    pageSize: number,
+    search?: string,
+): Promise<Record<string, number>> =>
+    invoke('get_containers_with_count_paged', {pageNum, pageSize, search: search || null})
+
+export const getTotalContainersCount = (search?: string): Promise<number> =>
+    invoke('get_total_containers_count', {search: search || null})
 
 export const addContainer = (container: string): Promise<Result<null>> =>
     invokeWithResult("add_container", {container})
