@@ -18,10 +18,13 @@ pub enum ApplicationError {
     Config(crate::config_loader::ConfigError),
 
     #[error(transparent)]
-    Tag(crate::tags_operations::TagError),
+    Tag(crate::tag_service::TagError),
 
     #[error(transparent)]
-    Container(crate::containers_operations::ContainerError),
+    Container(crate::service::container_service::ContainerError),
+
+    #[error("Database query error")]
+    Query(#[from] rusqlite::Error),
 
     #[error(transparent)]
     Io(io::Error),
@@ -66,14 +69,14 @@ impl From<crate::config_loader::ConfigError> for ApplicationError {
     }
 }
 
-impl From<crate::tags_operations::TagError> for ApplicationError {
-    fn from(err: crate::tags_operations::TagError) -> Self {
+impl From<crate::tag_service::TagError> for ApplicationError {
+    fn from(err: crate::tag_service::TagError) -> Self {
         ApplicationError::Tag(err)
     }
 }
 
-impl From<crate::containers_operations::ContainerError> for ApplicationError {
-    fn from(err: crate::containers_operations::ContainerError) -> Self {
+impl From<crate::service::container_service::ContainerError> for ApplicationError {
+    fn from(err: crate::service::container_service::ContainerError) -> Self {
         ApplicationError::Container(err)
     }
 }
@@ -161,6 +164,11 @@ impl serde::Serialize for ApplicationError {
             },
             ApplicationError::Container(e) => ErrorResponse {
                 error_type: "Container".to_string(),
+                message: e.to_string(),
+                source: e.source().map(|s| s.to_string()),
+            },
+            ApplicationError::Query(e) => ErrorResponse {
+                error_type: "Query".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },

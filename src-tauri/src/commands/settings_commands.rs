@@ -1,8 +1,8 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::config_loader::Settings;
-use crate::data_operations::move_files;
 use crate::data_sync;
+use crate::service::file_service::FileService;
 use crate::thumbnail_gen::THUMBNAIL_PREFIX;
 use crate::util::get_dir_or_app_data;
 
@@ -73,7 +73,7 @@ pub fn update_settings(
             get_dir_or_app_data(&thumbnails_dir, &app_handle, THUMBNAIL_PREFIX)?;
         let settings_arc = state.settings.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            match move_files(&old_thumbnails_dir_str, &new_thumbnails_dir) {
+            match FileService::move_files(&old_thumbnails_dir_str, &new_thumbnails_dir) {
                 Ok(()) => {}
                 Err(_) => {
                     if let Ok(mut settings) = settings_arc.write() {

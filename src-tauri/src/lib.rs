@@ -2,14 +2,12 @@ mod app_state;
 mod application_error;
 mod commands;
 mod config_loader;
-mod data_operations;
 mod data_sync;
 mod file_watcher;
-mod tags_operations;
+mod service;
 mod thumbnail_gen;
 mod thumbnail_sync;
 mod util;
-mod containers_operations;
 
 use crate::app_state::AppState;
 use crate::commands::data_commands::*;
@@ -17,7 +15,9 @@ use crate::commands::settings_commands::*;
 use crate::commands::thumbnail_commands::*;
 use crate::config_loader::Settings;
 use crate::file_watcher::FileWatcherManager;
+use crate::service::tag_service::TagService;
 use ffmpeg_sidecar::download::auto_download;
+use service::tag_service;
 use std::sync::{Arc, Mutex, RwLock};
 use tauri::Manager;
 
@@ -59,7 +59,7 @@ pub fn run() {
             }
 
             if let Ok(mut conn) = state.pool.clone().get() {
-                if let Err(e) = tags_operations::seed(&mut conn) {
+                if let Err(e) = TagService::seed(&mut conn) {
                     eprintln!("Failed to seed tags: {}", e);
                 }
             }
@@ -93,6 +93,8 @@ pub fn run() {
             add_container_to_file,
             remove_container_from_file,
             get_total_containers_count,
+            get_containers_like,
+            get_containers_with_count_paged,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

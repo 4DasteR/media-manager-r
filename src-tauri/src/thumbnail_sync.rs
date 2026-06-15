@@ -1,6 +1,7 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::data_sync;
+use crate::service::file_service::FileService;
 use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail};
 use crate::util::get_cpus;
 use ahash::AHashSet;
@@ -26,9 +27,14 @@ pub async fn sync(
 
     let (db_data, existing_thumbnails) = tokio::try_join!(
         async {
-            state
-                .get_all_paths_hashes_and_types()
-                .map_err(ApplicationError::from)
+            let pool = state.pool.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let conn = pool
+                    .get()
+                    .map_err(|e| ApplicationError::Other(e.to_string()))?;
+                FileService::get_all_paths_hashes_and_types(&conn).map_err(ApplicationError::from)
+            })
+            .await?
         },
         async {
             tauri::async_runtime::spawn_blocking(move || -> AHashSet<String> {
