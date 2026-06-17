@@ -1,4 +1,3 @@
-use crate::app_state::DbPool;
 use ahash::{AHashMap, AHashSet};
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
@@ -146,7 +145,7 @@ const DB_PATH: &str = "data/data.db";
 const HASH_HEAD_SIZE: u64 = 1024 * 1024;
 const HASH_TAIL_SIZE: u64 = 64 * 1024;
 
-pub fn establish_pool(max_size: u32) -> Result<DbPool, DataSyncError> {
+pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, DataSyncError> {
     if let Some(parent) = Path::new(DB_PATH).parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;

@@ -9,9 +9,6 @@ pub enum ApplicationError {
     DataSync(crate::data_sync::DataSyncError),
 
     #[error(transparent)]
-    State(crate::app_state::StateError),
-
-    #[error(transparent)]
     Thumbnail(crate::thumbnail_gen::ThumbnailError),
 
     #[error(transparent)]
@@ -48,12 +45,6 @@ pub enum ApplicationError {
 impl From<crate::data_sync::DataSyncError> for ApplicationError {
     fn from(err: crate::data_sync::DataSyncError) -> Self {
         ApplicationError::DataSync(err)
-    }
-}
-
-impl From<crate::app_state::StateError> for ApplicationError {
-    fn from(err: crate::app_state::StateError) -> Self {
-        ApplicationError::State(err)
     }
 }
 
@@ -139,11 +130,6 @@ impl serde::Serialize for ApplicationError {
         let error_response = match self {
             ApplicationError::DataSync(e) => ErrorResponse {
                 error_type: "DataSync".to_string(),
-                message: e.to_string(),
-                source: e.source().map(|s| s.to_string()),
-            },
-            ApplicationError::State(e) => ErrorResponse {
-                error_type: "State".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
