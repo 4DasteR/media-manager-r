@@ -2,6 +2,7 @@ use crate::data_sync::{
     DataSyncError, FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType,
 };
 use crate::service::{collect_query, placeholders};
+use chrono::NaiveDate;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelRefIterator;
 use rusqlite::types::Value;
@@ -75,6 +76,88 @@ impl FilterDuration {
 }
 
 #[derive(Deserialize)]
+#[serde(tag = "type", content = "value")]
+pub enum FilterDate {
+    Exact(i64),
+    Year(i32),
+    Month(i32, u32),
+    YearRange(i32, i32),
+    Range(i64, i64),
+    Before(i64),
+    After(i64),
+}
+
+impl FilterDate {
+    fn to_sql(&self, params: &mut Vec<Value>) -> String {
+        match self {
+            FilterDate::Exact(timestamp) => {
+                let day_start = *timestamp;
+                let day_end = day_start + 86400;
+                params.push(Value::from(day_start));
+                params.push(Value::from(day_end));
+                "modified_at >= ? AND modified_at < ?".to_string()
+            }
+            FilterDate::Year(year) => {
+                let year_start = Self::year_to_timestamp(*year);
+                let year_end = Self::year_to_timestamp(*year + 1);
+                params.push(Value::from(year_start));
+                params.push(Value::from(year_end));
+                "modified_at >= ? AND modified_at < ?".to_string()
+            }
+            FilterDate::Month(year, month) => {
+                let month_start = Self::month_to_timestamp(*year, *month);
+                let month_end = if *month == 12 {
+                    Self::year_to_timestamp(*year + 1)
+                } else {
+                    Self::month_to_timestamp(*year, *month + 1)
+                };
+                params.push(Value::from(month_start));
+                params.push(Value::from(month_end));
+                "modified_at >= ? AND modified_at < ?".to_string()
+            }
+            FilterDate::YearRange(start_year, end_year) => {
+                let start = Self::year_to_timestamp(*start_year);
+                let end = Self::year_to_timestamp(*end_year + 1);
+                params.push(Value::from(start));
+                params.push(Value::from(end));
+                "modified_at >= ? AND modified_at < ?".to_string()
+            }
+            FilterDate::Range(start, end) => {
+                params.push(Value::from(*start));
+                params.push(Value::from(*end));
+                "modified_at BETWEEN ? AND ?".to_string()
+            }
+            FilterDate::Before(timestamp) => {
+                params.push(Value::from(*timestamp));
+                "modified_at < ?".to_string()
+            }
+            FilterDate::After(timestamp) => {
+                params.push(Value::from(*timestamp));
+                "modified_at > ?".to_string()
+            }
+        }
+    }
+
+    fn year_to_timestamp(year: i32) -> i64 {
+        NaiveDate::from_ymd_opt(year, 1, 1)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp()
+    }
+
+    fn month_to_timestamp(year: i32, month: u32) -> i64 {
+        NaiveDate::from_ymd_opt(year, month, 1)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp()
+    }
+}
+
+#[derive(Deserialize)]
 pub struct FileFilter {
     pub image: bool,
     pub video: bool,
@@ -84,6 +167,8 @@ pub struct FileFilter {
     pub tags: Option<Vec<String>>,
     pub extensions: Option<Vec<String>>,
     pub durations: Option<Vec<FilterDuration>>,
+    pub containers: Option<Vec<String>>,
+    pub dates: Option<Vec<FilterDate>>,
 }
 
 impl FileFilter {
@@ -95,6 +180,8 @@ impl FileFilter {
             || self.has_values(|f| &f.tags)
             || self.has_values(|f| &f.extensions)
             || self.has_values(|f| &f.durations)
+            || self.has_values(|f| &f.containers)
+            || self.has_values(|f| &f.dates)
     }
 
     pub fn to_sql(&self) -> (String, Vec<Value>) {
@@ -107,6 +194,8 @@ impl FileFilter {
         self.push_tag_filter(&mut conditions, &mut params);
         self.push_favorites_filter(&mut conditions);
         self.push_duration_filter(&mut conditions, &mut params);
+        self.push_container_filter(&mut conditions, &mut params);
+        self.push_date_filter(&mut conditions, &mut params);
 
         let clause = if conditions.is_empty() {
             String::new()
@@ -127,9 +216,9 @@ impl FileFilter {
             (self.video, "video"),
             (self.audio, "audio"),
         ]
-            .into_iter()
-            .filter_map(|(enabled, name)| enabled.then_some(name))
-            .collect();
+        .into_iter()
+        .filter_map(|(enabled, name)| enabled.then_some(name))
+        .collect();
 
         if types.is_empty() || types.len() == 3 {
             return;
@@ -195,7 +284,7 @@ impl FileFilter {
                 FROM files_containers fc
                 WHERE fc.file_id = f.id AND fc.container_id = 0
             )"
-                .to_string(),
+            .to_string(),
         );
     }
 
@@ -210,6 +299,35 @@ impl FileFilter {
             "duration IS NOT NULL AND ({})",
             clauses.join(" OR ")
         ));
+    }
+
+    fn push_container_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
+        let Some(containers) = self.containers.as_ref().filter(|c| !c.is_empty()) else {
+            return;
+        };
+
+        for container in containers {
+            params.push(Value::from(container.clone()));
+            conditions.push(
+                "EXISTS (
+                    SELECT 1
+                    FROM files_containers fc
+                    INNER JOIN containers c ON fc.container_id = c.id
+                    WHERE fc.file_id = f.id AND c.name = ?
+                )"
+                .to_string(),
+            );
+        }
+    }
+
+    fn push_date_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
+        let Some(dates) = self.dates.as_ref().filter(|d| !d.is_empty()) else {
+            return;
+        };
+
+        let clauses: Vec<_> = dates.iter().map(|d| d.to_sql(params)).collect();
+
+        conditions.push(format!("({})", clauses.join(" OR ")));
     }
 
     fn tag_match_clause(tag: &str, params: &mut Vec<Value>) -> &'static str {
