@@ -1,10 +1,9 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::config_loader::Settings;
-use crate::data_sync;
 use crate::service::file_service::FileService;
 use crate::thumbnail_gen::THUMBNAIL_PREFIX;
-use crate::util::get_dir_or_app_data;
+use crate::util::{get_dir_or_app_data, sync_app_data};
 
 #[tauri::command]
 pub fn get_settings(state: tauri::State<AppState>) -> Result<Settings, ApplicationError> {
@@ -47,6 +46,7 @@ pub fn update_settings(
     };
 
     if needs_rescan {
+        let rescan_handle = app_handle.clone();
         let sync_dirs = directories;
         let mut watcher = state.file_watcher.lock()?;
         if let Err(e) = watcher.start(sync_dirs.clone(), app_handle.clone()) {
@@ -61,8 +61,7 @@ pub fn update_settings(
                     return;
                 }
             };
-
-            let _ = data_sync::sync_database_with_filesystem(&mut conn, &sync_dirs);
+            let _ = sync_app_data(&rescan_handle, &mut conn, &sync_dirs);
         });
     }
 
