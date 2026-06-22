@@ -165,6 +165,7 @@ pub struct FileFilter {
     pub only_favorites: bool,
     pub names: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
+    pub exclude_tags: Option<Vec<String>>,
     pub extensions: Option<Vec<String>>,
     pub durations: Option<Vec<FilterDuration>>,
     pub containers: Option<Vec<String>>,
@@ -178,6 +179,7 @@ impl FileFilter {
             || self.only_favorites
             || self.has_values(|f| &f.names)
             || self.has_values(|f| &f.tags)
+            || self.has_values(|f| &f.exclude_tags)
             || self.has_values(|f| &f.extensions)
             || self.has_values(|f| &f.durations)
             || self.has_values(|f| &f.containers)
@@ -192,6 +194,7 @@ impl FileFilter {
         self.push_extension_filter(&mut conditions, &mut params);
         self.push_name_filter(&mut conditions, &mut params);
         self.push_tag_filter(&mut conditions, &mut params);
+        self.push_exclude_tag_filter(&mut conditions, &mut params);
         self.push_favorites_filter(&mut conditions);
         self.push_duration_filter(&mut conditions, &mut params);
         self.push_container_filter(&mut conditions, &mut params);
@@ -247,8 +250,15 @@ impl FileFilter {
         let clauses: Vec<_> = names
             .iter()
             .map(|name| {
-                params.push(Value::from(name.clone()));
-                "path LIKE '%' || ? || '%'".to_string()
+                if name.chars().count() < 3 {
+                    params.push(Value::from(name.clone()));
+                    "path LIKE '%' || ? || '%'".to_string()
+                } else {
+                    let clean_name = name.replace('"', "");
+                    let match_query = format!("\"{}\"", clean_name);
+                    params.push(Value::from(match_query));
+                    "f.id IN (SELECT rowid FROM files_fts WHERE path MATCH ?)".to_string()
+                }
             })
             .collect();
 
@@ -264,6 +274,24 @@ impl FileFilter {
             let match_clause = Self::tag_match_clause(tag, params);
             conditions.push(format!(
                 "EXISTS (
+                    SELECT 1
+                    FROM files_tags ft
+                    INNER JOIN tags t ON ft.tag_id = t.id
+                    WHERE ft.file_id = f.id AND {match_clause}
+                )"
+            ));
+        }
+    }
+
+    fn push_exclude_tag_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
+        let Some(exclude_tags) = self.exclude_tags.as_ref().filter(|t| !t.is_empty()) else {
+            return;
+        };
+
+        for tag in exclude_tags {
+            let match_clause = Self::tag_match_clause(tag, params);
+            conditions.push(format!(
+                "NOT EXISTS (
                     SELECT 1
                     FROM files_tags ft
                     INNER JOIN tags t ON ft.tag_id = t.id

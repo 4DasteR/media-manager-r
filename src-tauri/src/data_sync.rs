@@ -217,6 +217,23 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
         CREATE INDEX IF NOT EXISTS idx_file_size ON files (size);
         CREATE INDEX IF NOT EXISTS idx_files_tags_tag_id ON files_tags (tag_id);
         INSERT OR IGNORE INTO containers (id, name) VALUES (0, 'favorites');
+        CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
+            path,
+            content='files',
+            content_rowid='id',
+            tokenize='trigram'
+        );
+        CREATE TRIGGER IF NOT EXISTS files_ai AFTER INSERT ON files BEGIN
+            INSERT INTO files_fts(rowid, path) VALUES (new.id, new.path);
+        END;
+        CREATE TRIGGER IF NOT EXISTS files_ad AFTER DELETE ON files BEGIN
+            INSERT INTO files_fts(files_fts, rowid, path) VALUES ('delete', old.id, old.path);
+        END;
+        CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE ON files BEGIN
+            INSERT INTO files_fts(files_fts, rowid, path) VALUES ('delete', old.id, old.path);
+            INSERT INTO files_fts(rowid, path) VALUES (new.id, new.path);
+        END;
+
         COMMIT;",
     )?;
 
