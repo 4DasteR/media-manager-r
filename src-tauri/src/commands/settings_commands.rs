@@ -61,7 +61,7 @@ pub fn update_settings(
                     return;
                 }
             };
-            let _ = sync_app_data(&rescan_handle, &mut conn, &sync_dirs);
+            sync_app_data(&rescan_handle, &mut conn, &sync_dirs);
         });
     }
 

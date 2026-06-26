@@ -1,4 +1,7 @@
-use ahash::{AHashMap, AHashSet};
+use crate::app_state::AppState;
+use crate::sync::volume_sync::sync_volumes;
+use crate::sync::DataSyncError;
+use ahash::AHashMap;
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
 use lofty::prelude::AudioFile;
@@ -21,30 +24,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
 use strum::{AsRefStr, EnumString};
-
-#[derive(thiserror::Error, Debug)]
-pub enum DataSyncError {
-    #[error(transparent)]
-    Connection(#[from] r2d2::Error),
-
-    #[error(transparent)]
-    Query(#[from] rusqlite::Error),
-
-    #[error(transparent)]
-    Image(#[from] image::ImageError),
-
-    #[error(transparent)]
-    SerdeJson(#[from] serde_json::Error),
-
-    #[error(transparent)]
-    Lofty(#[from] lofty::error::LoftyError),
-
-    #[error(transparent)]
-    Io(#[from] io::Error),
-
-    #[error("{0}")]
-    Other(String),
-}
+use tauri::Manager;
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
@@ -71,7 +51,8 @@ impl ToSql for MediaType {
 
 #[derive(Serialize)]
 pub struct FileMetadata {
-    pub path: String,
+    pub volume_id: i64,
+    pub path: String, // Relative path inside the volume
     pub hash: String,
     pub media_type: MediaType,
     pub mime_type: String,
@@ -101,12 +82,15 @@ pub struct FileMetadataExtended {
 }
 
 struct DbFilePiece {
+    id: i64,
     modified_at: u64,
     size: u64,
 }
 
 struct ScannedFile {
-    path: String,
+    absolute_path: String,
+    volume_id: i64,
+    relative_path: String,
     hash: String,
     mime_type: String,
     size: u64,
@@ -168,9 +152,18 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
 
     conn.execute_batch(
         "BEGIN;
+        CREATE TABLE IF NOT EXISTS volumes (
+            id INTEGER PRIMARY KEY,
+            uuid TEXT UNIQUE NOT NULL,
+            label TEXT,
+            mount_point TEXT NOT NULL,
+            storage_type TEXT NOT NULL,
+            available BOOLEAN DEFAULT 1
+        );
         CREATE TABLE IF NOT EXISTS files (
             id INTEGER PRIMARY KEY,
-            path TEXT UNIQUE NOT NULL,
+            volume_id INTEGER NOT NULL,
+            path TEXT NOT NULL,
             hash TEXT NOT NULL,
             media_type TEXT NOT NULL,
             mime_type TEXT NOT NULL,
@@ -180,7 +173,9 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
             height INTEGER,
             duration INTEGER,
             created_at INTEGER NOT NULL,
-            modified_at INTEGER NOT NULL
+            modified_at INTEGER NOT NULL,
+            FOREIGN KEY (volume_id) REFERENCES volumes (id) ON UPDATE CASCADE ON DELETE CASCADE,
+            UNIQUE(volume_id, path)
         );
         CREATE TABLE IF NOT EXISTS tags (
             id INTEGER PRIMARY KEY,
@@ -212,28 +207,76 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
             FOREIGN KEY (file_id) REFERENCES files (id) ON UPDATE CASCADE ON DELETE CASCADE,
             FOREIGN KEY (container_id) REFERENCES containers (id) ON UPDATE CASCADE ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS dynamic_collections (
+            id INTEGER PRIMARY KEY,
+            name TEXT UNIQUE NOT NULL,
+            filter_query TEXT UNIQUE NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_file_hash ON files (hash);
         CREATE INDEX IF NOT EXISTS idx_file_modified_at ON files (modified_at);
         CREATE INDEX IF NOT EXISTS idx_file_size ON files (size);
         CREATE INDEX IF NOT EXISTS idx_files_tags_tag_id ON files_tags (tag_id);
         INSERT OR IGNORE INTO containers (id, name) VALUES (0, 'favorites');
+        CREATE VIEW IF NOT EXISTS files_absolute_view AS
+        SELECT
+            f.id,
+            rtrim(v.mount_point, '/\\') || '/' || f.path AS absolute_path
+        FROM files f
+        JOIN volumes v ON f.volume_id = v.id;
         CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
-            path,
-            content='files',
+            absolute_path,
+            content='files_absolute_view',
             content_rowid='id',
             tokenize='trigram'
         );
         CREATE TRIGGER IF NOT EXISTS files_ai AFTER INSERT ON files BEGIN
-            INSERT INTO files_fts(rowid, path) VALUES (new.id, new.path);
+            INSERT INTO files_fts(rowid, absolute_path)
+            VALUES (
+                new.id,
+                (SELECT rtrim(mount_point, '/\\') || '/' || new.path FROM volumes WHERE id = new.volume_id)
+            );
         END;
         CREATE TRIGGER IF NOT EXISTS files_ad AFTER DELETE ON files BEGIN
-            INSERT INTO files_fts(files_fts, rowid, path) VALUES ('delete', old.id, old.path);
+            INSERT INTO files_fts(files_fts, rowid, absolute_path)
+            VALUES (
+                'delete',
+                old.id,
+                (SELECT rtrim(mount_point, '/\\') || '/' || old.path FROM volumes WHERE id = old.volume_id)
+            );
         END;
-        CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE ON files BEGIN
-            INSERT INTO files_fts(files_fts, rowid, path) VALUES ('delete', old.id, old.path);
-            INSERT INTO files_fts(rowid, path) VALUES (new.id, new.path);
+        CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE OF path, volume_id ON files BEGIN
+            INSERT INTO files_fts(files_fts, rowid, absolute_path)
+            VALUES (
+                'delete',
+                old.id,
+                (SELECT rtrim(mount_point, '/\\') || '/' || old.path FROM volumes WHERE id = old.volume_id)
+            );
+            INSERT INTO files_fts(rowid, absolute_path)
+            VALUES (
+                new.id,
+                (SELECT rtrim(mount_point, '/\\') || '/' || new.path FROM volumes WHERE id = new.volume_id)
+            );
         END;
-
+        CREATE TRIGGER IF NOT EXISTS volumes_au AFTER UPDATE OF mount_point ON volumes BEGIN
+            INSERT INTO files_fts(files_fts) VALUES ('rebuild');
+        END;
+        CREATE VIEW IF NOT EXISTS available_files AS
+        SELECT
+            f.id,
+            rtrim(v.mount_point, '/\\') || '/' || f.path AS path,
+            f.hash,
+            f.media_type,
+            f.mime_type,
+            f.size,
+            f.extension,
+            f.width,
+            f.height,
+            f.duration,
+            f.created_at,
+            f.modified_at
+        FROM files f
+        JOIN volumes v ON f.volume_id = v.id
+        WHERE v.available = 1;
         COMMIT;",
     )?;
 
@@ -242,15 +285,22 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
 
 fn load_metadata_from_db(
     conn: &Connection,
-) -> Result<AHashMap<String, DbFilePiece>, DataSyncError> {
-    let mut stmt = conn.prepare("SELECT path, modified_at, size FROM files")?;
+) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
+    let mut stmt = conn.prepare(
+        "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size 
+         FROM files f
+         JOIN volumes v ON f.volume_id = v.id
+         WHERE v.available = 1",
+    )?;
+
     let db_files = stmt
         .query_map([], |row| {
             Ok((
-                row.get(0)?,
+                (row.get(1)?, row.get(2)?),
                 DbFilePiece {
-                    modified_at: row.get(1)?,
-                    size: row.get(2)?,
+                    id: row.get(0)?,
+                    modified_at: row.get(3)?,
+                    size: row.get(4)?,
                 },
             ))
         })?
@@ -261,37 +311,72 @@ fn load_metadata_from_db(
 }
 
 pub fn sync_database_with_filesystem(
+    app_handle: &tauri::AppHandle,
     conn: &mut Connection,
     dirs: &[String],
 ) -> Result<(), DataSyncError> {
+    let volume_cache = sync_volumes(conn)?;
+    let mut dirs_to_process = dirs.to_vec();
+
+    if volume_cache.any_changes() {
+        let updated_dirs: Vec<_> = dirs
+            .iter()
+            .map(|dir| volume_cache.replace_abs_path_mounting_point(dir))
+            .collect();
+
+        if dirs != updated_dirs {
+            dirs_to_process = updated_dirs.clone();
+            let state = app_handle.state::<AppState>();
+
+            {
+                let mut settings = state.settings.write()?;
+                settings.directories = updated_dirs.clone();
+                settings.save().map_err(|e| e.to_string())?;
+            }
+
+            let _ = state
+                .file_watcher
+                .lock()?
+                .start(updated_dirs, app_handle.clone())
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
     let db_files_map = load_metadata_from_db(conn)?;
-    let db_paths: AHashSet<String> = db_files_map.keys().cloned().collect();
 
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
-    let all_paths: Vec<String> = dirs.par_iter().flat_map(|dir| walk_dir(dir)).collect();
+    let scanned_files: HashMap<(i64, String), ScannedFile, ahash::RandomState> =
+        DATA_POOL.install(|| {
+            dirs_to_process
+                .iter()
+                .flat_map(|dir| walk_dir(dir))
+                .collect::<Vec<_>>()
+                .par_iter()
+                .filter_map(|abs_path| {
+                    let (vol_id, rel_path) = volume_cache.resolve_path(abs_path)?;
+                    scan_multimedia_file(abs_path.clone(), vol_id, rel_path)
+                })
+                .map(|scanned| ((scanned.volume_id, scanned.relative_path.clone()), scanned))
+                .collect()
+        });
 
-    let scanned_files: HashMap<String, ScannedFile, ahash::RandomState> = all_paths
-        .into_par_iter()
-        .filter_map(scan_multimedia_file)
-        .map(|scanned| (scanned.path.clone(), scanned))
-        .collect();
-
-    for (path, scanned) in &scanned_files {
-        match db_files_map.get(path) {
+    for (key, scanned) in &scanned_files {
+        match db_files_map.get(key) {
             None => to_insert.push(scanned),
             Some(db_file) => {
                 if db_file.size != scanned.size || db_file.modified_at != scanned.modified_at {
-                    to_update.push(scanned);
+                    to_update.push((db_file.id, scanned));
                 }
             }
         }
     }
 
-    let to_delete: Vec<String> = db_paths
+    let to_delete: Vec<i64> = db_files_map
         .into_iter()
-        .filter(|p| !scanned_files.contains_key(p))
+        .filter(|(k, _)| !scanned_files.contains_key(k))
+        .map(|(_, v)| v.id)
         .collect();
 
     let tx = conn.transaction()?;
@@ -304,7 +389,12 @@ pub fn sync_database_with_filesystem(
     }
 
     if !to_update.is_empty() {
-        let changed_metadata = into_file_metadata(&to_update);
+        let changed_metadata: Vec<(i64, FileMetadata)> = DATA_POOL.install(|| {
+            to_update
+                .par_iter()
+                .filter_map(|(id, scanned)| get_metadata(scanned).ok().map(|meta| (*id, meta)))
+                .collect()
+        });
         if !changed_metadata.is_empty() {
             update_in_db(&tx, &changed_metadata)?;
         }
@@ -328,17 +418,19 @@ fn into_file_metadata(scanned_files: &[&ScannedFile]) -> Vec<FileMetadata> {
 }
 
 fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
-    for chunk in files.chunks(90) {
-        let values_placeholders = vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(",");
+    for chunk in files.chunks(83) {
+        let values_placeholders =
+            vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(",");
 
         let sql = format!(
             "INSERT INTO files
-            (path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
-            VALUES {values_placeholders}"
+        (volume_id, path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
+        VALUES {values_placeholders}"
         );
 
-        let mut params = Vec::with_capacity(chunk.len() * 11);
+        let mut params = Vec::with_capacity(chunk.len() * 12);
         for file in chunk {
+            params.push(&file.volume_id as &dyn ToSql);
             params.push(&file.path as &dyn ToSql);
             params.push(&file.hash as &dyn ToSql);
             params.push(&file.media_type as &dyn ToSql);
@@ -357,14 +449,14 @@ fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
     Ok(())
 }
 
-fn update_in_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
+fn update_in_db(tx: &Transaction, files: &[(i64, FileMetadata)]) -> Result<(), DataSyncError> {
     let mut stmt = tx.prepare_cached(
         "UPDATE files SET
          hash = ?, media_type = ?, mime_type = ?, size = ?, extension = ?, width = ?,
          height = ?, duration = ?, created_at = ?, modified_at = ?
-         WHERE path = ?",
+         WHERE id = ?",
     )?;
-    for file in files {
+    for (id, file) in files {
         stmt.execute(params![
             file.hash,
             file.media_type,
@@ -376,16 +468,16 @@ fn update_in_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSync
             file.duration,
             file.created_at,
             file.modified_at,
-            file.path,
+            id,
         ])?;
     }
     Ok(())
 }
 
-fn delete_from_db(tx: &Transaction, paths: &[String]) -> Result<(), DataSyncError> {
-    for chunk in paths.chunks(500) {
+fn delete_from_db(tx: &Transaction, ids: &[i64]) -> Result<(), DataSyncError> {
+    for chunk in ids.chunks(500) {
         let sql = format!(
-            "DELETE FROM files WHERE path IN ({})",
+            "DELETE FROM files WHERE id IN ({})",
             vec!["?"; chunk.len()].join(",")
         );
 
@@ -430,20 +522,21 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
         height,
         duration,
     } = match media_type {
-        MediaType::Image => extract_image_metadata(&scanned.path)?,
-        MediaType::Audio => extract_audio_metadata(&scanned.path)?,
-        MediaType::Video => extract_video_metadata(&scanned.path)?,
+        MediaType::Image => extract_image_metadata(&scanned.absolute_path)?,
+        MediaType::Audio => extract_audio_metadata(&scanned.absolute_path)?,
+        MediaType::Video => extract_video_metadata(&scanned.absolute_path)?,
         MediaType::Unknown => FileProperties::default(),
     };
 
-    let extension = Path::new(&scanned.path)
+    let extension = Path::new(&scanned.relative_path)
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or("")
         .to_lowercase();
 
     Ok(FileMetadata {
-        path: scanned.path.clone(),
+        volume_id: scanned.volume_id,
+        path: scanned.relative_path.clone(),
         hash: scanned.hash.clone(),
         media_type,
         mime_type: scanned.mime_type.clone(),
@@ -533,7 +626,7 @@ pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomStat
         .filter_map(|entry| {
             let path = Path::new(entry);
 
-            if path.is_file() && path.extension().is_some_and(|ext| ext == "webp") {
+            if path.extension().is_some_and(|ext| ext == "webp") {
                 path.file_stem()
                     .and_then(|stem| stem.to_str())
                     .map(|s| s.to_string())
@@ -565,9 +658,13 @@ pub fn walk_dir(path: &str) -> Vec<String> {
         .collect()
 }
 
-fn scan_multimedia_file(path: String) -> Option<ScannedFile> {
-    let mut file = File::open(&path).ok()?;
-    let mut magic_buffer = [0u8; 262];
+fn scan_multimedia_file(
+    absolute_path: String,
+    volume_id: i64,
+    relative_path: String,
+) -> Option<ScannedFile> {
+    let mut file = File::open(&absolute_path).ok()?;
+    let mut magic_buffer = [0u8; 256];
     let bytes_read = file.read(&mut magic_buffer).ok()?;
     let mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
 
@@ -581,7 +678,9 @@ fn scan_multimedia_file(path: String) -> Option<ScannedFile> {
         let hash = compute_content_hash(&mut file, size).ok()?;
 
         Some(ScannedFile {
-            path,
+            absolute_path,
+            volume_id,
+            relative_path,
             hash,
             mime_type: mime_type.to_string(),
             size: metadata.len(),

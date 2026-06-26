@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
-use crate::data_sync;
 use crate::service::file_service::FileService;
+use crate::sync::data_sync;
 use crate::thumbnail_gen::{delete_thumbnail, generate_thumbnail};
 use crate::util::get_cpus;
 use ahash::AHashSet;

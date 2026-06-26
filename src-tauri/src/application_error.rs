@@ -6,7 +6,7 @@ use std::sync::PoisonError;
 #[derive(thiserror::Error, Debug)]
 pub enum ApplicationError {
     #[error(transparent)]
-    DataSync(crate::data_sync::DataSyncError),
+    DataSync(crate::sync::DataSyncError),
 
     #[error(transparent)]
     Thumbnail(crate::thumbnail_gen::ThumbnailError),
@@ -42,8 +42,8 @@ pub enum ApplicationError {
     Other(String),
 }
 
-impl From<crate::data_sync::DataSyncError> for ApplicationError {
-    fn from(err: crate::data_sync::DataSyncError) -> Self {
+impl From<crate::sync::DataSyncError> for ApplicationError {
+    fn from(err: crate::sync::DataSyncError) -> Self {
         ApplicationError::DataSync(err)
     }
 }

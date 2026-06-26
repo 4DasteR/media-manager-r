@@ -2,12 +2,11 @@ mod app_state;
 mod application_error;
 mod commands;
 mod config_loader;
-mod data_sync;
 mod file_watcher;
 mod service;
 mod thumbnail_gen;
-mod thumbnail_sync;
 mod util;
+mod sync;
 
 use crate::app_state::AppState;
 use crate::commands::data_commands::*;
@@ -19,6 +18,7 @@ use crate::service::tag_service::TagService;
 use ffmpeg_sidecar::download::auto_download;
 use service::tag_service;
 use std::sync::{Arc, Mutex, RwLock};
+use sync::data_sync;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -95,6 +95,7 @@ pub fn run() {
             get_total_containers_count,
             get_containers_like,
             get_containers_with_count_paged,
+            get_thumbnails_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

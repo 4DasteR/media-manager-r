@@ -1,12 +1,12 @@
-use crate::data_sync::{
-    DataSyncError, FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType,
-};
 use crate::service::{collect_query, placeholders};
+use crate::sync::data_sync::{FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType};
+use crate::sync::volume_sync::get_volume_id_for_path_db;
+use crate::sync::DataSyncError;
 use chrono::NaiveDate;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelRefIterator;
 use rusqlite::types::Value;
-use rusqlite::{params_from_iter, Connection, Row};
+use rusqlite::{params, params_from_iter, Connection, Row};
 use serde::Deserialize;
 use std::path::Path;
 use std::{fs, io};
@@ -23,11 +23,11 @@ pub enum SortOption {
 impl SortOption {
     fn as_sql_str(&self) -> &'static str {
         match self {
-            Self::Newest => "modified_at DESC",
-            Self::Oldest => "modified_at ASC",
-            Self::Largest => "size DESC",
-            Self::Smallest => "size ASC",
-            Self::Name => "path COLLATE NOCASE ASC",
+            Self::Newest => "f.modified_at DESC",
+            Self::Oldest => "f.modified_at ASC",
+            Self::Largest => "f.size DESC",
+            Self::Smallest => "f.size ASC",
+            Self::Name => "f.path COLLATE NOCASE ASC",
         }
     }
 }
@@ -48,28 +48,28 @@ impl FilterDuration {
         match self {
             FilterDuration::Exact(n) => {
                 params.push(Value::from(*n));
-                "duration = ?".to_string()
+                "f.duration = ?".to_string()
             }
             FilterDuration::Range(min, max) => {
                 params.push(Value::from(*min));
                 params.push(Value::from(*max));
-                "duration BETWEEN ? AND ?".to_string()
+                "f.duration BETWEEN ? AND ?".to_string()
             }
             FilterDuration::GreaterThan(n) => {
                 params.push(Value::from(*n));
-                "duration > ?".to_string()
+                "f.duration > ?".to_string()
             }
             FilterDuration::GreaterThanEq(n) => {
                 params.push(Value::from(*n));
-                "duration >= ?".to_string()
+                "f.duration >= ?".to_string()
             }
             FilterDuration::LessThan(n) => {
                 params.push(Value::from(*n));
-                "duration < ?".to_string()
+                "f.duration < ?".to_string()
             }
             FilterDuration::LessThanEq(n) => {
                 params.push(Value::from(*n));
-                "duration <= ?".to_string()
+                "f.duration <= ?".to_string()
             }
         }
     }
@@ -95,14 +95,14 @@ impl FilterDate {
                 let day_end = day_start + 86400;
                 params.push(Value::from(day_start));
                 params.push(Value::from(day_end));
-                "modified_at >= ? AND modified_at < ?".to_string()
+                "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
             FilterDate::Year(year) => {
                 let year_start = Self::year_to_timestamp(*year);
                 let year_end = Self::year_to_timestamp(*year + 1);
                 params.push(Value::from(year_start));
                 params.push(Value::from(year_end));
-                "modified_at >= ? AND modified_at < ?".to_string()
+                "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
             FilterDate::Month(year, month) => {
                 let month_start = Self::month_to_timestamp(*year, *month);
@@ -113,27 +113,27 @@ impl FilterDate {
                 };
                 params.push(Value::from(month_start));
                 params.push(Value::from(month_end));
-                "modified_at >= ? AND modified_at < ?".to_string()
+                "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
             FilterDate::YearRange(start_year, end_year) => {
                 let start = Self::year_to_timestamp(*start_year);
                 let end = Self::year_to_timestamp(*end_year + 1);
                 params.push(Value::from(start));
                 params.push(Value::from(end));
-                "modified_at >= ? AND modified_at < ?".to_string()
+                "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
             FilterDate::Range(start, end) => {
                 params.push(Value::from(*start));
                 params.push(Value::from(*end));
-                "modified_at BETWEEN ? AND ?".to_string()
+                "f.modified_at BETWEEN ? AND ?".to_string()
             }
             FilterDate::Before(timestamp) => {
                 params.push(Value::from(*timestamp));
-                "modified_at < ?".to_string()
+                "f.modified_at < ?".to_string()
             }
             FilterDate::After(timestamp) => {
                 params.push(Value::from(*timestamp));
-                "modified_at > ?".to_string()
+                "f.modified_at > ?".to_string()
             }
         }
     }
@@ -158,6 +158,127 @@ impl FilterDate {
 }
 
 #[derive(Deserialize)]
+#[serde(tag = "type", content = "value")]
+pub enum FilterResolution {
+    Exact(i64, i64, bool),
+    Tolerance(i64, i64, f64, bool),
+    Width(i64),
+    Height(i64),
+    WidthTolerance(i64, f64),
+    HeightTolerance(i64, f64),
+    WidthGreater(i64),
+    WidthGreaterEq(i64),
+    WidthLess(i64),
+    WidthLessEq(i64),
+    HeightGreater(i64),
+    HeightGreaterEq(i64),
+    HeightLess(i64),
+    HeightLessEq(i64),
+    AspectRatio(f64, f64),
+}
+
+impl FilterResolution {
+    fn to_sql(&self, params: &mut Vec<Value>) -> String {
+        match self {
+            FilterResolution::Exact(w, h, both_orientations) => {
+                if *both_orientations {
+                    params.push(Value::from(*w));
+                    params.push(Value::from(*h));
+                    params.push(Value::from(*h));
+                    params.push(Value::from(*w));
+                    "((f.width = ? AND f.height = ?) OR (f.width = ? AND f.height = ?))".to_string()
+                } else {
+                    params.push(Value::from(*w));
+                    params.push(Value::from(*h));
+                    "(f.width = ? AND f.height = ?)".to_string()
+                }
+            }
+            FilterResolution::Tolerance(w, h, p, both_orientations) => {
+                let w_diff = (*w as f64 * (p / 100.0)).round() as i64;
+                let h_diff = (*h as f64 * (p / 100.0)).round() as i64;
+
+                if *both_orientations {
+                    params.push(Value::from(*w - w_diff));
+                    params.push(Value::from(*w + w_diff));
+                    params.push(Value::from(*h - h_diff));
+                    params.push(Value::from(*h + h_diff));
+                    params.push(Value::from(*h - h_diff));
+                    params.push(Value::from(*h + h_diff));
+                    params.push(Value::from(*w - w_diff));
+                    params.push(Value::from(*w + w_diff));
+                    "((f.width BETWEEN ? AND ? AND f.height BETWEEN ? AND ?) OR (f.width BETWEEN ? AND ? AND f.height BETWEEN ? AND ?))".to_string()
+                } else {
+                    params.push(Value::from(*w - w_diff));
+                    params.push(Value::from(*w + w_diff));
+                    params.push(Value::from(*h - h_diff));
+                    params.push(Value::from(*h + h_diff));
+                    "(f.width BETWEEN ? AND ? AND f.height BETWEEN ? AND ?)".to_string()
+                }
+            }
+            FilterResolution::Width(w) => {
+                params.push(Value::from(*w));
+                "f.width = ?".to_string()
+            }
+            FilterResolution::Height(h) => {
+                params.push(Value::from(*h));
+                "f.height = ?".to_string()
+            }
+            FilterResolution::WidthTolerance(w, p) => {
+                let diff = (*w as f64 * (p / 100.0)).round() as i64;
+                params.push(Value::from(*w - diff));
+                params.push(Value::from(*w + diff));
+                "f.width BETWEEN ? AND ?".to_string()
+            }
+            FilterResolution::HeightTolerance(h, p) => {
+                let diff = (*h as f64 * (p / 100.0)).round() as i64;
+                params.push(Value::from(*h - diff));
+                params.push(Value::from(*h + diff));
+                "f.height BETWEEN ? AND ?".to_string()
+            }
+            FilterResolution::WidthGreater(w) => {
+                params.push(Value::from(*w));
+                "f.width > ?".to_string()
+            }
+            FilterResolution::WidthGreaterEq(w) => {
+                params.push(Value::from(*w));
+                "f.width >= ?".to_string()
+            }
+            FilterResolution::WidthLess(w) => {
+                params.push(Value::from(*w));
+                "f.width < ?".to_string()
+            }
+            FilterResolution::WidthLessEq(w) => {
+                params.push(Value::from(*w));
+                "f.width <= ?".to_string()
+            }
+            FilterResolution::HeightGreater(h) => {
+                params.push(Value::from(*h));
+                "f.height > ?".to_string()
+            }
+            FilterResolution::HeightGreaterEq(h) => {
+                params.push(Value::from(*h));
+                "f.height >= ?".to_string()
+            }
+            FilterResolution::HeightLess(h) => {
+                params.push(Value::from(*h));
+                "f.height < ?".to_string()
+            }
+            FilterResolution::HeightLessEq(h) => {
+                params.push(Value::from(*h));
+                "f.height <= ?".to_string()
+            }
+            FilterResolution::AspectRatio(ratio, p) => {
+                let min_ratio = ratio * (1.0 - (p / 100.0));
+                let max_ratio = ratio * (1.0 + (p / 100.0));
+                params.push(Value::from(min_ratio));
+                params.push(Value::from(max_ratio));
+                "CAST(f.width AS REAL) / f.height BETWEEN ? AND ?".to_string()
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
 pub struct FileFilter {
     pub image: bool,
     pub video: bool,
@@ -170,6 +291,7 @@ pub struct FileFilter {
     pub durations: Option<Vec<FilterDuration>>,
     pub containers: Option<Vec<String>>,
     pub dates: Option<Vec<FilterDate>>,
+    pub resolutions: Option<Vec<FilterResolution>>,
 }
 
 impl FileFilter {
@@ -184,6 +306,7 @@ impl FileFilter {
             || self.has_values(|f| &f.durations)
             || self.has_values(|f| &f.containers)
             || self.has_values(|f| &f.dates)
+            || self.has_values(|f| &f.resolutions)
     }
 
     pub fn to_sql(&self) -> (String, Vec<Value>) {
@@ -199,6 +322,7 @@ impl FileFilter {
         self.push_duration_filter(&mut conditions, &mut params);
         self.push_container_filter(&mut conditions, &mut params);
         self.push_date_filter(&mut conditions, &mut params);
+        self.push_resolution_filter(&mut conditions, &mut params);
 
         let clause = if conditions.is_empty() {
             String::new()
@@ -228,7 +352,7 @@ impl FileFilter {
         }
 
         let placeholders = placeholders(types.len());
-        conditions.push(format!("media_type IN ({placeholders})"));
+        conditions.push(format!("f.media_type IN ({placeholders})"));
         params.extend(types.into_iter().map(|t| Value::from(t.to_string())));
     }
 
@@ -238,7 +362,7 @@ impl FileFilter {
         };
 
         let placeholders = placeholders(extensions.len());
-        conditions.push(format!("extension IN ({placeholders})"));
+        conditions.push(format!("f.extension IN ({placeholders})"));
         params.extend(extensions.iter().cloned().map(Value::from));
     }
 
@@ -247,22 +371,19 @@ impl FileFilter {
             return;
         };
 
-        let clauses: Vec<_> = names
-            .iter()
-            .map(|name| {
-                if name.chars().count() < 3 {
-                    params.push(Value::from(name.clone()));
-                    "path LIKE '%' || ? || '%'".to_string()
-                } else {
-                    let clean_name = name.replace('"', "");
-                    let match_query = format!("\"{}\"", clean_name);
-                    params.push(Value::from(match_query));
-                    "f.id IN (SELECT rowid FROM files_fts WHERE path MATCH ?)".to_string()
-                }
-            })
-            .collect();
-
-        conditions.push(format!("({})", clauses.join(" OR ")));
+        for name in names {
+            if name.chars().count() < 3 {
+                params.push(Value::from(name.clone()));
+                conditions.push("f.path LIKE '%' || ? || '%'".to_string());
+            } else {
+                let clean_name = name.replace('"', "");
+                let match_query = format!("\"{}\"", clean_name);
+                params.push(Value::from(match_query));
+                conditions.push(
+                    "f.id IN (SELECT rowid FROM files_fts WHERE absolute_path MATCH ?)".to_string(),
+                );
+            }
+        }
     }
 
     fn push_tag_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
@@ -324,8 +445,8 @@ impl FileFilter {
         let clauses: Vec<_> = durations.iter().map(|d| d.to_sql(params)).collect();
 
         conditions.push(format!(
-            "duration IS NOT NULL AND ({})",
-            clauses.join(" OR ")
+            "f.duration IS NOT NULL AND ({})",
+            clauses.join(" AND ")
         ));
     }
 
@@ -355,7 +476,20 @@ impl FileFilter {
 
         let clauses: Vec<_> = dates.iter().map(|d| d.to_sql(params)).collect();
 
-        conditions.push(format!("({})", clauses.join(" OR ")));
+        conditions.push(format!("({})", clauses.join(" AND ")));
+    }
+
+    fn push_resolution_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
+        let Some(resolutions) = self.resolutions.as_ref().filter(|r| !r.is_empty()) else {
+            return;
+        };
+
+        let clauses: Vec<_> = resolutions.iter().map(|r| r.to_sql(params)).collect();
+
+        conditions.push(format!(
+            "f.width IS NOT NULL AND f.height IS NOT NULL AND f.height > 0 AND ({})",
+            clauses.join(" OR ")
+        ));
     }
 
     fn tag_match_clause(tag: &str, params: &mut Vec<Value>) -> &'static str {
@@ -383,24 +517,25 @@ pub struct FileService;
 impl FileService {
     fn map_file_row(row: &Row) -> rusqlite::Result<FileMetadataWithTags> {
         let tags: Vec<String> = row
-            .get::<_, Option<String>>(12)?
+            .get::<_, Option<String>>(13)?
             .map(|names| names.split('\x1F').map(String::from).collect())
             .unwrap_or_default();
 
         Ok(FileMetadataWithTags {
             file_id: row.get(0)?,
             file_metadata: FileMetadata {
-                path: row.get(1)?,
-                hash: row.get(2)?,
-                media_type: row.get(3)?,
-                mime_type: row.get(4)?,
-                size: row.get(5)?,
-                extension: row.get(6)?,
-                width: row.get(7)?,
-                height: row.get(8)?,
-                duration: row.get(9)?,
-                created_at: row.get(10)?,
-                modified_at: row.get(11)?,
+                volume_id: row.get(1)?,
+                path: row.get(2)?,
+                hash: row.get(3)?,
+                media_type: row.get(4)?,
+                mime_type: row.get(5)?,
+                size: row.get(6)?,
+                extension: row.get(7)?,
+                width: row.get(8)?,
+                height: row.get(9)?,
+                duration: row.get(10)?,
+                created_at: row.get(11)?,
+                modified_at: row.get(12)?,
             },
             tags,
         })
@@ -411,7 +546,12 @@ impl FileService {
     ) -> Result<Vec<(String, String, MediaType)>, rusqlite::Error> {
         collect_query(
             conn,
-            "SELECT path, hash, media_type FROM files",
+            "SELECT
+                        rtrim(v.mount_point, '/\\') || '/' || f.path AS path,
+                        hash,
+                        media_type
+                   FROM files f
+                   JOIN volumes v ON f.volume_id = v.id",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
@@ -429,14 +569,15 @@ impl FileService {
 
         let query = format!(
             "SELECT
-                f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
+                f.id, real_f.volume_id, f.path, f.hash, f.media_type, f.mime_type, f.size,
                 f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
                 (SELECT GROUP_CONCAT(t.name, '\x1F')
                  FROM files_tags ft
                  JOIN tags t ON ft.tag_id = t.id
                  WHERE ft.file_id = f.id
                 ) as tag_names
-            FROM files f
+            FROM available_files f
+            JOIN files real_f ON f.id = real_f.id
             {where_clause}
             ORDER BY {}
             LIMIT ? OFFSET ?",
@@ -455,7 +596,7 @@ impl FileService {
     ) -> Result<FileMetadataExtended, rusqlite::Error> {
         let query = "
             SELECT
-                f.id, f.path, f.hash, f.media_type, f.mime_type, f.size,
+                f.id, real_f.volume_id, f.path, f.hash, f.media_type, f.mime_type, f.size,
                 f.extension, f.width, f.height, f.duration, f.created_at, f.modified_at,
                 (SELECT GROUP_CONCAT(t.name, '\x1F')
                  FROM files_tags ft
@@ -467,7 +608,8 @@ impl FileService {
                  INNER JOIN containers c ON fc.container_id = c.id
                  WHERE fc.file_id = f.id
                 ) as container_names
-            FROM files f
+            FROM available_files f
+            JOIN files real_f ON f.id = real_f.id
             WHERE f.id = ?
         ";
 
@@ -477,7 +619,7 @@ impl FileService {
             let file_metadata_with_tags = Self::map_file_row(row)?;
 
             let mut containers: Vec<String> = row
-                .get::<_, Option<String>>(13)?
+                .get::<_, Option<String>>(14)?
                 .map(|s| s.split('\x1F').map(String::from).collect())
                 .unwrap_or_default();
 
@@ -499,7 +641,7 @@ impl FileService {
         file_filter: FileFilter,
     ) -> Result<(u64, bool), rusqlite::Error> {
         let (where_clause, filter_params) = file_filter.to_sql();
-        let query = format!("SELECT COUNT(*) FROM files f {where_clause}");
+        let query = format!("SELECT COUNT(*) FROM available_files f {where_clause}");
 
         let mut stmt = conn.prepare_cached(&query)?;
         let count: u64 = stmt.query_row(params_from_iter(&filter_params), |row| row.get(0))?;
@@ -509,18 +651,48 @@ impl FileService {
 
     pub fn update_path(
         conn: &Connection,
-        old_path: &str,
-        new_path: &str,
+        old_absolute_path: &str,
+        new_absolute_path: &str,
     ) -> Result<(), DataSyncError> {
+        let file_id: i64 = conn
+            .query_row(
+                "SELECT id FROM available_files WHERE path = ?",
+                [old_absolute_path],
+                |row| row.get(0),
+            )
+            .map_err(|_| {
+                DataSyncError::Other(format!("Old file not found in DB: {}", old_absolute_path))
+            })?;
+
+        let new_volume_id = get_volume_id_for_path_db(conn, new_absolute_path)?;
+
+        let mount_point: String = conn
+            .query_row(
+                "SELECT mount_point FROM volumes WHERE id = ?",
+                [new_volume_id],
+                |row| row.get(0),
+            )
+            .map_err(|_| {
+                DataSyncError::Other(format!("Volume not found in DB for id: {}", new_volume_id))
+            })?;
+
+        let relative_path = new_absolute_path[mount_point.len()..]
+            .trim_start_matches(['/', '\\'])
+            .to_string();
+
         conn.execute(
-            "UPDATE files SET path = ? WHERE path = ?",
-            [new_path, old_path],
+            "UPDATE files SET volume_id = ?, path = ? WHERE id = ?",
+            params![new_volume_id, relative_path, file_id],
         )?;
+
         Ok(())
     }
 
-    pub fn delete(conn: &Connection, path: &str) -> Result<(), DataSyncError> {
-        conn.execute("DELETE FROM files WHERE path = ?", [path])?;
+    pub fn delete(conn: &Connection, absolute_path: &str) -> Result<(), DataSyncError> {
+        conn.execute(
+            "DELETE FROM files WHERE id IN (SELECT id FROM available_files WHERE path = ?)",
+            [absolute_path],
+        )?;
         Ok(())
     }
 
@@ -558,7 +730,7 @@ impl FileService {
             )));
         }
 
-        let source_content = crate::data_sync::walk_dir(from_path);
+        let source_content = crate::sync::data_sync::walk_dir(from_path);
 
         if source_content.is_empty() {
             return Err(DataSyncError::Other(format!(
@@ -603,7 +775,10 @@ impl FileService {
             Ok(_) => Ok(()),
             Err(e) => {
                 if e.kind() == io::ErrorKind::CrossesDevices {
-                    fs::copy(source_path, destination_path)?;
+                    if let Err(copy_err) = fs::copy(source_path, &destination_path) {
+                        let _ = fs::remove_file(destination_path);
+                        return Err(DataSyncError::Io(copy_err));
+                    }
                     fs::remove_file(source_path)?;
                     Ok(())
                 } else {
@@ -625,7 +800,10 @@ impl FileService {
             Ok(_) => Ok(()),
             Err(e) => {
                 if e.kind() == io::ErrorKind::CrossesDevices {
-                    fs::copy(source, dest)?;
+                    if let Err(copy_err) = fs::copy(source, &dest) {
+                        let _ = fs::remove_file(dest);
+                        return Err(copy_err);
+                    }
                     fs::remove_file(source)?;
                     Ok(())
                 } else {
