@@ -5,11 +5,21 @@
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
     import {onMount} from 'svelte'
     import * as CMD from "../../utilities/commands"
-    import {convertIntoFilter, filterToggle, galleryState, settingsState, view} from "../../stores/general.svelte"
-    import {createDebounce, makeBlobURL} from "../../utilities/util"
+    import {
+        convertIntoFilter,
+        filterBuilderState,
+        filterToggle,
+        gallery,
+        settingsState,
+        updateFilter,
+        view
+    } from "../../stores/general.svelte"
+    import {_, createDebounce, makeBlobURL} from "../../utilities/util"
     import {LAYOUT, SORT_OPTIONS} from "../../constants/gallery"
     import SettingsWindow from "../../fragments/SettingsWindow.svelte";
     import {syncState} from "../../stores/sync.svelte";
+    import FilterBuilderWindow from "./FilterBuilderWindow.svelte";
+    import {navigationHistory} from "../../utilities/memento";
 
     //Logic
     let mediaFileDataArr: MediaFile[] | undefined = $state()
@@ -21,7 +31,215 @@
     let menuPosition = $state({top: 0, left: 0, width: 0})
     let thumbnailUrls: Record<string, string> = $state({})
     let isFiltered: boolean = $state(false)
-    let goToPageInput: number = $derived(galleryState.pageNum)
+    let goToPageInput: number = $derived(gallery.pageNum)
+
+    // Filter chips
+    let filterInputText = $state("")
+    let filterInputRef: HTMLInputElement | undefined = $state()
+    let editingChipIndex = $state<number | null>(null)
+    let editingChipValue = $state("")
+    let editChipInputRef: HTMLInputElement | undefined = $state()
+    let focusedChipIndex = $state<number | null>(null)
+    let chipRefs: HTMLSpanElement[] = $state([])
+    let filterAreaRef: HTMLDivElement | undefined = $state()
+
+    const isInsideFilterArea = (target: EventTarget | null) =>
+        target instanceof Node && !!filterAreaRef?.contains(target)
+
+    const filterParts = $derived.by(() => {
+        const text = gallery.filterContent.trim()
+        if (!text) return []
+        return text.split(";").map(p => p.trim()).filter(p => p.length > 0)
+    })
+
+    const rebuildFilterContent = (parts: string[]) => {
+        gallery.filterContent = parts.length > 0 ? parts.join(";") + ";" : ""
+    }
+
+    const removeFilterPart = (index: number) => {
+        const parts = [...filterParts]
+        parts.splice(index, 1)
+        rebuildFilterContent(parts)
+        if (editingChipIndex === index) {
+            editingChipIndex = null
+            editingChipValue = ""
+        } else if (editingChipIndex !== null && editingChipIndex > index) {
+            editingChipIndex--
+        }
+
+        if (focusedChipIndex !== null) {
+            if (parts.length === 0) {
+                focusedChipIndex = null
+                requestAnimationFrame(() => filterInputRef?.focus())
+            } else if (focusedChipIndex >= parts.length) {
+                focusedChipIndex = parts.length - 1
+                requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+            } else {
+                requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+            }
+        }
+
+        applyFilter(() => convertIntoFilter(gallery.filterContent))
+    }
+
+    const startEditingChip = (index: number) => {
+        editingChipIndex = index
+        focusedChipIndex = null
+        editingChipValue = filterParts[index]
+        requestAnimationFrame(() => editChipInputRef?.focus())
+    }
+
+    const confirmChipEdit = () => {
+        if (editingChipIndex === null) return
+        const parts = [...filterParts]
+        const trimmed = editingChipValue.trim()
+        if (trimmed) {
+            parts[editingChipIndex] = trimmed
+        } else {
+            parts.splice(editingChipIndex, 1)
+        }
+        rebuildFilterContent(parts)
+        editingChipIndex = null
+        editingChipValue = ""
+        applyFilter(() => convertIntoFilter(gallery.filterContent))
+    }
+
+    const cancelChipEdit = () => {
+        editingChipIndex = null
+        editingChipValue = ""
+    }
+
+    const handleChipEditKeydown = (e: KeyboardEvent) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.stopPropagation()
+        }
+
+        if (e.key === 'Enter') {
+            e.preventDefault()
+            confirmChipEdit()
+        } else if (e.key === 'Escape') {
+            e.preventDefault()
+            cancelChipEdit()
+        }
+    }
+
+    const addFilterInputAsPart = () => {
+        const val = filterInputText.trim()
+        if (!val) return
+        let current = gallery.filterContent.trim()
+        if (current && !current.endsWith(";")) {
+            current += ";"
+        }
+        gallery.filterContent = current + (current ? " " : "") + val + ";"
+        filterInputText = ""
+        applyFilter(() => convertIntoFilter(gallery.filterContent))
+    }
+
+    const handleFilterChipInput = (e: Event) => {
+        const input = e.target as HTMLInputElement
+        const value = input.value
+
+        const semicolonIndex = value.indexOf(';')
+        if (semicolonIndex !== -1) {
+            const before = value.substring(0, semicolonIndex).trim()
+            const after = value.substring(semicolonIndex + 1)
+
+            if (before) {
+                let current = gallery.filterContent.trim()
+                if (current && !current.endsWith(";")) {
+                    current += ";"
+                }
+                gallery.filterContent = current + (current ? " " : "") + before + ";"
+                applyFilter(() => convertIntoFilter(gallery.filterContent))
+            }
+
+            filterInputText = after
+        }
+    }
+
+    const handleFilterChipInputKeydown = (e: KeyboardEvent) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.stopPropagation()
+        }
+
+        if (e.key === 'Enter') {
+            e.preventDefault()
+            addFilterInputAsPart()
+        } else if (e.key === 'ArrowLeft' && filterInputRef?.selectionStart === 0 && filterParts.length > 0) {
+            e.preventDefault()
+            focusedChipIndex = filterParts.length - 1
+            requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+        } else if (e.key === 'Backspace' && filterInputText === '' && filterParts.length > 0) {
+            e.preventDefault()
+            focusedChipIndex = filterParts.length - 1
+            requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+        } else if (e.key === 'Escape') {
+            if (filterInputText === '' && gallery.filterContent.length === 0) {
+                gallery.filterExpanded = false
+                galleryDiv?.focus()
+            }
+        }
+    }
+
+    const handleChipKeydown = (e: KeyboardEvent, index: number) => {
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            e.stopPropagation()
+            if (index > 0) {
+                focusedChipIndex = index - 1
+                requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+            }
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            e.stopPropagation()
+            if (index < filterParts.length - 1) {
+                focusedChipIndex = index + 1
+                requestAnimationFrame(() => chipRefs[focusedChipIndex!]?.focus())
+            } else {
+                focusedChipIndex = null
+                requestAnimationFrame(() => filterInputRef?.focus())
+            }
+        } else if (e.key === 'Backspace' || e.key === 'Delete') {
+            e.preventDefault()
+            removeFilterPart(index)
+        } else if (e.key === 'Enter' || e.key === 'F2') {
+            e.preventDefault()
+            startEditingChip(index)
+        } else if (e.key === 'Escape') {
+            e.preventDefault()
+            focusedChipIndex = null
+            requestAnimationFrame(() => filterInputRef?.focus())
+        }
+    }
+
+    const handleChipBlur = () => {
+        // Small delay to check if focus moved to another chip or back to input
+        requestAnimationFrame(() => {
+            const active = document.activeElement
+            const isChipFocused = chipRefs.some(ref => ref === active)
+            const isInputFocused = active === filterInputRef || active === editChipInputRef
+            if (!isChipFocused && !isInputFocused) {
+                focusedChipIndex = null
+            }
+        })
+    }
+
+    const handleFilterInputFocus = () => {
+        focusedChipIndex = null
+    }
+
+    const clearAllFilterParts = () => {
+        gallery.filterContent = ""
+        filterInputText = ""
+        editingChipIndex = null
+        editingChipValue = ""
+        focusedChipIndex = null
+        applyFilter(() => convertIntoFilter(gallery.filterContent))
+    }
+
+    const focusFilterInput = () => {
+        filterInputRef?.focus()
+    }
 
     //HTML References
     let galleryDiv: HTMLDivElement | undefined = $state()
@@ -29,12 +247,12 @@
     let dropdownTriggerRef: HTMLButtonElement | undefined = $state()
 
     //Pages
-    const totalPages: number = $derived(Math.ceil(totalFiles / galleryState.pageSize))
-    const showFirstPage = $derived(totalPages > 7 && galleryState.pageNum > 4);
-    const showLastPage = $derived(totalPages > 7 && galleryState.pageNum < totalPages - 3);
+    const totalPages: number = $derived(Math.ceil(totalFiles / gallery.pageSize))
+    const showFirstPage = $derived(totalPages > 7 && gallery.pageNum > 4);
+    const showLastPage = $derived(totalPages > 7 && gallery.pageNum < totalPages - 3);
     const visiblePages = $derived.by(() => {
         if (totalPages <= 7) return Array.from({length: totalPages}, (_, i) => i + 1)
-        const pageNum = galleryState.pageNum
+        const pageNum = gallery.pageNum
         if (pageNum <= 4) return [1, 2, 3, 4, 5]
         if (pageNum >= totalPages - 3) return [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
         return [pageNum - 2, pageNum - 1, pageNum, pageNum + 1, pageNum + 2]
@@ -55,13 +273,16 @@
 
     const handleResize = (width: number, height: number) => {
         const {size, cols, rows} = calculateLayout(width, height)
-        if (size === galleryState.pageSize && cols === galleryState.columns) return
+        if (size === gallery.pageSize && cols === gallery.columns) return
 
-        const firstElementIndex = (galleryState.pageNum - 1) * galleryState.pageSize
-        galleryState.pageSize = size
-        galleryState.columns = cols
-        galleryState.rows = rows
-        galleryState.pageNum = Math.floor(firstElementIndex / size) + 1
+        const firstElementIndex = (gallery.pageNum - 1) * gallery.pageSize
+        gallery.pageSize = size
+        gallery.columns = cols
+        gallery.rows = rows
+
+        const newPage = Math.floor(firstElementIndex / size) + 1;
+        gallery.pageNum = newPage
+        goToPageInput = newPage
     }
 
     const debouncedResize = createDebounce(handleResize, LAYOUT.DEBOUNCE_MS)
@@ -72,16 +293,11 @@
     }
 
     const getTotalFilesData = async () => {
-        const result = await CMD.getAdditionalData(galleryState.fileFilter)
+        const result = await CMD.getAdditionalData(gallery.fileFilter)
         if (result.success) {
             totalFiles = result.data[0]
             isFiltered = result.data[1]
         }
-    }
-
-    const syncThumbnails = async () => {
-        const result = await CMD.syncThumbnails()
-        if (!result.success) console.error(result.error)
     }
 
     const loadThumbnails = async () => {
@@ -115,16 +331,16 @@
 
     const setPage = (page: number) => {
         thumbnailsLoaded = false
-        galleryState.pageNum = page
+        gallery.pageNum = page
         goToPageInput = page
     }
 
     const prevPage = () => {
-        if (galleryState.pageNum > 1) setPage(galleryState.pageNum - 1)
+        if (gallery.pageNum > 1) setPage(gallery.pageNum - 1)
     }
 
     const nextPage = () => {
-        if (galleryState.pageNum < totalPages) setPage(galleryState.pageNum + 1)
+        if (gallery.pageNum < totalPages) setPage(gallery.pageNum + 1)
     }
 
     const goToPage = () => setPage(Math.max(1, Math.min(totalPages || 1, goToPageInput)))
@@ -139,38 +355,11 @@
     }
 
     const toggleFavorite = () => {
-        applyFilter(() => {
-            galleryState.fileFilter.only_favorites = !galleryState.fileFilter.only_favorites
-        })
+        applyFilter(() => updateFilter(builder => builder.toggleFavorites()))
     }
 
     const toggleType = (type: 'image' | 'video' | 'audio') => {
         applyFilter(() => filterToggle(type))
-    }
-
-    const submitSearch = () => {
-        applyFilter(() => convertIntoFilter(galleryState.filterContent))
-    }
-
-    const handleSearchInput = (e: Event) => {
-        const target = e.currentTarget as HTMLInputElement;
-        if (target.value === '') {
-            applyFilter(() => convertIntoFilter(''))
-        }
-    }
-
-    const handleFilterKeydown = (e: KeyboardEvent) => {
-        switch (e.key) {
-            case 'Enter':
-                submitSearch()
-                break
-            case 'Escape':
-                if (galleryState.filterContent.length === 0) {
-                    galleryState.filterExpanded = false;
-                    galleryDiv?.focus()
-                }
-                break
-        }
     }
 
     const updateMenuPosition = () => {
@@ -186,7 +375,7 @@
     }
 
     const selectOption = (option: SortOption) => {
-        galleryState.sortOption = option
+        gallery.sortOption = option
         dropdownOpen = false
     }
 
@@ -204,9 +393,9 @@
             case 'ArrowUp':
                 if (!dropdownOpen) return
                 e.preventDefault()
-                const idx = SORT_OPTIONS.indexOf(galleryState.sortOption as typeof SORT_OPTIONS[number])
+                const idx = SORT_OPTIONS.indexOf(gallery.sortOption as typeof SORT_OPTIONS[number])
                 const delta = e.key === 'ArrowDown' ? 1 : -1
-                galleryState.sortOption = SORT_OPTIONS[(idx + delta + SORT_OPTIONS.length) % SORT_OPTIONS.length]
+                gallery.sortOption = SORT_OPTIONS[(idx + delta + SORT_OPTIONS.length) % SORT_OPTIONS.length]
                 break
         }
     }
@@ -224,8 +413,32 @@
     })
 
     $effect(() => {
+        const currentFileFilter = JSON.stringify(gallery.fileFilter);
+        const currentItemIndex = (gallery.pageNum - 1) * gallery.pageSize;
+        const currentFilterContent = gallery.filterContent;
+        const currentSortOption = gallery.sortOption;
+
+        if (!navigationHistory.isRestoring) {
+            navigationHistory.push({
+                navigationUrl: '/',
+                navigationWindowType: 'gallery',
+                firstItemIndex: currentItemIndex,
+                filterContent: currentFilterContent,
+                fileFilter: JSON.parse(currentFileFilter),
+                sortOption: currentSortOption
+            });
+        }
+    });
+
+    $effect(() => {
+        if (navigationHistory.isRestoring && navigationHistory.current?.navigationWindowType === 'gallery') {
+            goToPageInput = gallery.pageNum;
+        }
+    })
+
+    $effect(() => {
         const _ = syncState.areFilesSynced
-        getMediaFiles(galleryState.pageNum, galleryState.pageSize, galleryState.sortOption, galleryState.fileFilter).then(() => getTotalFilesData())
+        getMediaFiles(gallery.pageNum, gallery.pageSize, gallery.sortOption, gallery.fileFilter).then(() => getTotalFilesData())
     })
 
     $effect(() => {
@@ -290,7 +503,18 @@
 
     $effect(() => {
         const handleKeydown = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+            const target = e.target
+
+            if (
+                target instanceof HTMLInputElement ||
+                target instanceof HTMLTextAreaElement ||
+                (target instanceof HTMLElement && target.isContentEditable) ||
+                isInsideFilterArea(target) ||
+                focusedChipIndex !== null ||
+                editingChipIndex !== null
+            ) {
+                return
+            }
 
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 e.preventDefault()
@@ -327,7 +551,7 @@
 </script>
 
 {#snippet pageButton(page: number)}
-    <button class="page-btn" class:active={page === galleryState.pageNum} onclick={() => setPage(page)}>
+    <button class="page-btn" class:active={page === gallery.pageNum} onclick={() => setPage(page)}>
         {page}
     </button>
 {/snippet}
@@ -341,56 +565,102 @@
         <div id="gallery-settings">
             <div id="gallery-settings-file">
                 <span class="file-count">
-                    {#if !isFiltered && !galleryState.fileFilter.only_favorites}
+                    {#if !isFiltered && !gallery.fileFilter.only_favorites}
                         All files
-                    {:else if galleryState.fileFilter.only_favorites}
+                    {:else if gallery.fileFilter.only_favorites}
                         Favorites
                     {:else}
                         Filtered
                     {/if}
                     ({totalFiles})
                 </span>
-                <div class="file-filter" class:expanded={galleryState.filterExpanded}>
+                <div class="file-filter" class:expanded={gallery.filterExpanded}>
                     <div class="type-filter">
                         <button onclick={toggleFavorite}>
-                            <img src="/assets/favorite{galleryState.fileFilter.only_favorites ? '-selected' : ''}.svg"
+                            <img src="/assets/favorite{gallery.fileFilter.only_favorites ? '-selected' : ''}.svg"
                                  alt="a">
                         </button>
                     </div>
                     <div class="type-filter">
                         <button onclick={() => toggleType('image')}>
-                            <img src="/assets/image{galleryState.fileFilter.image ? '-selected' : ''}.svg" alt="i"
-                                 class:selectedType={galleryState.fileFilter.image}>
+                            <img src="/assets/image{gallery.fileFilter.image ? '-selected' : ''}.svg" alt="i"
+                                 class:selectedType={gallery.fileFilter.image}>
                         </button>
                     </div>
                     <div class="type-filter">
                         <button onclick={() => toggleType('video')}>
-                            <img src="/assets/video{galleryState.fileFilter.video ? '-selected' : ''}.svg" alt="v"
-                                 class:selectedType={galleryState.fileFilter.video}>
+                            <img src="/assets/video{gallery.fileFilter.video ? '-selected' : ''}.svg" alt="v"
+                                 class:selectedType={gallery.fileFilter.video}>
                         </button>
                     </div>
                     <div class="type-filter">
                         <button onclick={() => toggleType('audio')}>
-                            <img src="/assets/audio{galleryState.fileFilter.audio ? '-selected' : ''}.svg" alt="a"
-                                 class:selectedType={galleryState.fileFilter.audio}>
+                            <img src="/assets/audio{gallery.fileFilter.audio ? '-selected' : ''}.svg" alt="a"
+                                 class:selectedType={gallery.fileFilter.audio}>
                         </button>
                     </div>
-                    <div class="content-filter">
-                        <input type="search"
-                               autocomplete="off"
-                               bind:value={galleryState.filterContent}
-                               placeholder="Various filters..."
-                               onkeydown={handleFilterKeydown}
-                               spellcheck="false"
-                               oninput={handleSearchInput}>
-                        <button onclick={submitSearch}>
+                    <div class="content-filter" bind:this={filterAreaRef} role="button" tabindex="-1"
+                         onclick={focusFilterInput} onkeydown={_}>
+                        <div class="filter-chips-area">
+                            {#each filterParts as part, i (i)}
+                                {#if editingChipIndex === i}
+                                    <span class="inline-chip editing">
+                                        <input type="text"
+                                               class="chip-edit-input"
+                                               bind:this={editChipInputRef}
+                                               bind:value={editingChipValue}
+                                               onkeydown={handleChipEditKeydown}
+                                               onblur={confirmChipEdit}/>
+                                    </span>
+                                {:else}
+                                    <span class="inline-chip"
+                                          class:focused={focusedChipIndex === i}
+                                          bind:this={chipRefs[i]}
+                                          ondblclick={() => startEditingChip(i)}
+                                          onkeydown={(e) => handleChipKeydown(e, i)}
+                                          onblur={handleChipBlur}
+                                          title="Double-click to edit"
+                                          role="button"
+                                          tabindex="0">
+                                        <span class="chip-label">{part.replace(/×/g, "x")}</span>
+                                        <button class="chip-remove"
+                                                onclick={(e) => { e.stopPropagation(); removeFilterPart(i); }}
+                                                tabindex="-1"
+                                                title="Remove">×</button>
+                                    </span>
+                                {/if}
+                            {/each}
+                            <input type="text"
+                                   class="filter-inline-input"
+                                   bind:this={filterInputRef}
+                                   bind:value={filterInputText}
+                                   placeholder={filterParts.length === 0 ? "Various filters..." : ""}
+                                   onkeydown={handleFilterChipInputKeydown}
+                                   oninput={handleFilterChipInput}
+                                   onfocus={handleFilterInputFocus}
+                                   spellcheck="false"/>
+                        </div>
+                        {#if filterParts.length > 0}
+                            <button class="clear-all-inline"
+                                    onclick={(e) => { e.stopPropagation(); clearAllFilterParts(); }}
+                                    title="Clear all filters">
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                                </svg>
+                            </button>
+                        {/if}
+                        <button class="option-btn"
+                                onclick={(e) => { e.stopPropagation(); filterBuilderState.toggle(); }}>
+                            <img src="/assets/options.svg" alt="o">
+                        </button>
+                        <button onclick={(e) => { e.stopPropagation(); addFilterInputAsPart(); }}>
                             <img src="/assets/search.svg" alt="s">
                         </button>
                     </div>
                     <button class="file-filter-arrow"
-                            onclick={() => galleryState.filterExpanded = !galleryState.filterExpanded}
-                            aria-label={galleryState.filterExpanded ? "Collapse filter" : "Expand filter"}
-                            aria-expanded={galleryState.filterExpanded}>
+                            onclick={() => gallery.filterExpanded = !gallery.filterExpanded}
+                            aria-label={gallery.filterExpanded ? "Collapse filter" : "Expand filter"}
+                            aria-expanded={gallery.filterExpanded}>
                         <svg viewBox="10 7 5 10">
                             <path d="M10 7l5 5-5 5V7z"/>
                         </svg>
@@ -408,7 +678,7 @@
                         onclick={toggleDropdown} onkeydown={handleDropdownKeydown}>
                     <span class="dropdown-content">
                         <span class="dropdown-label">Sort by</span>
-                        <span class="dropdown-value">{galleryState.sortOption}</span>
+                        <span class="dropdown-value">{gallery.sortOption}</span>
                     </span>
                     <span class="dropdown-arrow" class:rotated={dropdownOpen}>
                         <svg viewBox="0 0 24 24">
@@ -420,8 +690,8 @@
         </div>
 
         {#if mediaFileDataArr.length !== 0}
-            <div id="gallery-container" style:grid-template-columns="repeat({galleryState.columns}, minmax(0, 1fr))"
-                 style:grid-template-rows="repeat({galleryState.rows}, auto)">
+            <div id="gallery-container" style:grid-template-columns="repeat({gallery.columns}, minmax(0, 1fr))"
+                 style:grid-template-rows="repeat({gallery.rows}, auto)">
                 {#each mediaFileDataArr as mediaFile (mediaFile.path)}
                     <MediaCard {mediaFile} srcUrl={thumbnailUrls[mediaFile.hash]} {thumbnailsLoaded}/>
                 {/each}
@@ -429,7 +699,7 @@
 
 
             <div id="gallery-page-controls">
-                <button class="nav-btn" onclick={prevPage} disabled={galleryState.pageNum <= 1}>◄</button>
+                <button class="nav-btn" onclick={prevPage} disabled={gallery.pageNum <= 1}>◄</button>
 
                 {#if totalPages <= 7}
                     {#each visiblePages as page (page)}
@@ -451,7 +721,7 @@
                     {/if}
                 {/if}
 
-                <button class="nav-btn" onclick={nextPage} disabled={galleryState.pageNum >= totalPages}>►</button>
+                <button class="nav-btn" onclick={nextPage} disabled={gallery.pageNum >= totalPages}>►</button>
 
                 <label for="goto" class="goto-label">Go to</label>
                 <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}
@@ -468,13 +738,13 @@
     <div class="dropdown-menu-portal" style:top="{menuPosition.top}px" style:left="{menuPosition.left}px"
          style:width="{menuPosition.width}px" role="listbox">
         {#each SORT_OPTIONS as option (option)}
-            <div class="dropdown-option" class:selected={option === galleryState.sortOption}
+            <div class="dropdown-option" class:selected={option === gallery.sortOption}
                  onclick={() => selectOption(option)}
                  onkeydown={(e) => handleOptionKeydown(e, option)} role="option"
-                 aria-selected={option === galleryState.sortOption}
+                 aria-selected={option === gallery.sortOption}
                  tabindex="0">
                 <span class="option-label">{option}</span>
-                {#if option === galleryState.sortOption}
+                {#if option === gallery.sortOption}
                     <svg class="check-icon" viewBox="0 0 24 24">
                         <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                     </svg>
@@ -482,6 +752,10 @@
             </div>
         {/each}
     </div>
+{/if}
+
+{#if filterBuilderState.isOpened}
+    <FilterBuilderWindow/>
 {/if}
 
 {#if settingsState.isOpened}
@@ -581,7 +855,6 @@
             box-sizing: border-box;
             flex-shrink: 0;
 
-
             & > button {
               @include size(75%);
               @include reset-button;
@@ -651,27 +924,149 @@
             padding-left 0.3s ease;
             pointer-events: none;
 
-            input[type=search] {
-              @include size(100%);
+            .filter-chips-area {
+              @include flex(row, flex-start, center);
+              flex: 1;
               min-width: 0;
-              background: transparent;
-              border: none;
-              outline: none;
-              margin: 0;
-              padding: 0;
-              font-family: inherit;
-              font-size: 0.9vw;
-              appearance: none;
+              overflow-x: auto;
+              overflow-y: hidden;
+              gap: 0.25vw;
+              scrollbar-width: none;
 
-              &::placeholder {
-                opacity: 0.6;
+              &::-webkit-scrollbar {
+                display: none;
+              }
+
+              .inline-chip {
+                @include flex(row, flex-start, center);
+                background: var(--color-background);
+                border: 1px solid var(--color-gallery-tag);
+                border-radius: 1vw;
+                padding: 0.2vw 0.25vw 0.2vw 0.5vw;
+                font-size: 0.85vw;
+                font-family: monospace;
+                color: var(--color-primary);
+                white-space: nowrap;
+                flex-shrink: 0;
+                max-width: 10vw;
+                cursor: default;
+                transition: border-color 0.15s, box-shadow 0.15s;
+                font-weight: 600;
+
+                &:hover {
+                  border-color: var(--color-primary);
+                }
+
+                &:focus {
+                  outline: none;
+                  border-color: var(--color-primary);
+                }
+
+                &.focused {
+                  border-color: var(--color-primary);
+                }
+
+                &.editing {
+                  padding: 0.1vw 0.3vw;
+                  border-color: var(--color-primary);
+
+                  .chip-edit-input {
+                    border: none;
+                    outline: none;
+                    background: transparent;
+                    color: var(--color-primary);
+                    font-family: monospace;
+                    font-size: 0.85vw;
+                    padding: 0;
+                    margin: 0;
+                    min-width: 2vw;
+                    width: 5vw;
+                  }
+                }
+
+                .chip-label {
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                }
+
+                .chip-remove {
+                  @include reset-button;
+                  @include flex(row, center, center);
+                  font-size: 0.95vw;
+                  color: var(--color-data-text);
+                  padding: 0 0.2vw;
+                  margin-left: 0.2vw;
+                  border-radius: 50%;
+                  line-height: 1;
+                  transition: color 0.15s, background 0.15s;
+                  flex-shrink: 0;
+                  font-weight: bold;
+
+                  &:hover {
+                    color: #ef4444;
+                    background: rgba(30, 64, 175, 0.12);
+                  }
+                }
+              }
+
+              .filter-inline-input {
+                min-width: 3vw;
+                flex: 1;
+                background: transparent;
+                border: none;
+                outline: none;
+                margin: 0;
+                padding: 0;
+                font-family: inherit;
+                font-size: 0.9vw;
+                appearance: none;
+                color: inherit;
+
+                &::placeholder {
+                  opacity: 0.6;
+                }
               }
             }
 
-            & > button {
+            .clear-all-inline {
+              @include size(1.2vw);
+              @include flex(row, center, center);
+              @include reset-button;
+              flex-shrink: 0;
+              margin-right: 0.15vw;
+
+              svg {
+                @include size(65%);
+                fill: var(--color-data-text);
+                stroke: var(--color-data-text);
+                stroke-width: 0.5;
+                transition: fill 0.15s, stroke 0.15s, stroke-width 0.15s;
+              }
+
+              &:hover svg {
+                fill: #1e3a8a;
+                stroke: #1e3a8a;
+                stroke-width: 2;
+              }
+            }
+
+            & > button:is(.option-btn) {
+              @include size(2vw);
+              @include flex(row, center, center);
+              @include reset-button;
+              flex-shrink: 0;
+
+              & > img {
+                @include size(80%);
+                filter: invert(.3);
+              }
+            }
+
+            & > button:last-child {
               @include size(1.5vw);
               @include flex(row, center, center);
               @include reset-button;
+              flex-shrink: 0;
 
               & > img {
                 @include size(80%);
@@ -857,7 +1252,6 @@
     }
   }
 
-  // Portal menu - rendered outside the component tree
   :global(.dropdown-menu-portal) {
     position: fixed;
     margin: 0;

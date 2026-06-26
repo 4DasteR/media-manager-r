@@ -8,14 +8,13 @@
     import Sidebar from "../../../fragments/Sidebar.svelte";
     import Menu from "../../../fragments/Menu.svelte";
     import PopupWindow from '../components/PopupWindow.svelte'
-    import {convertIntoFilter, galleryState, resetFilter, settingsState, view} from "../../../stores/general.svelte";
+    import {gallery, resetFilter, settingsState, updateFilter, view} from "../../../stores/general.svelte";
     import {
         createDebounce,
         fakeProcessing,
         formatDuration,
         formatPath,
         formatSize,
-        makeBlobURL,
         upperFirstLetterInWords
     } from "../../../utilities/util";
     import {convertFileSrc} from "@tauri-apps/api/core";
@@ -24,9 +23,9 @@
     import {BaseDirectory, writeTextFile} from "@tauri-apps/plugin-fs";
     import SettingsWindow from "../../../fragments/SettingsWindow.svelte";
     import {setupSync} from "../../../stores/sync.svelte";
+    import {navigationHistory} from "../../../utilities/memento";
 
     let mediaFile: MediaFileExtended | undefined = $state()
-    let posterURL: string | undefined = $state()
     let filteredTags: Tag[] = $state([])
     let newTagInput = $state('')
     let showDropdown = $state(false)
@@ -38,6 +37,12 @@
     let videoElement: HTMLVideoElement | undefined = $state()
     const isLandscape = $derived(mediaFile?.media_type !== 'audio' && mediaFile ? mediaFile.width > mediaFile.height : false)
     const srcPath = $derived(mediaFile ? convertFileSrc(mediaFile.path) : undefined)
+
+    const posterSrc = $derived(
+        mediaFile && (mediaFile.media_type === 'video' || mediaFile.media_type === 'audio')
+            ? convertFileSrc(`${settingsState.thumbnailsDir}/${mediaFile.hash}.webp`)
+            : undefined
+    )
 
     const resolution = $derived.by(() => {
         if (!mediaFile) return undefined
@@ -194,17 +199,7 @@
         const result = await CMD.getFile(fileID)
         if (result.success) {
             mediaFile = result.data
-            console.log(result.data)
-            if (mediaFile.media_type === 'audio') await loadPoster()
         }
-    }
-
-    const loadPoster = async () => {
-        if (!mediaFile) return
-        if (posterURL) URL.revokeObjectURL(posterURL)
-
-        const result = await CMD.readThumbnail(mediaFile.hash)
-        if (result.success) posterURL = makeBlobURL(result.data)
     }
 
     const getTagByName = (tag: string) => filteredTags.find(t => t.name === tag.toLowerCase())
@@ -267,17 +262,25 @@
 
     const filterByTag = (tag: string) => {
         resetFilter()
-        galleryState.filterContent = `$tag:${tag}`
-        convertIntoFilter(galleryState.filterContent)
-        galleryState.filterExpanded = true
+        updateFilter(builder => builder.withTags([tag]))
+        gallery.filterContent = `$tag:${tag}`
+        gallery.filterExpanded = true
     }
 
     onMount(() => {
-        view.clear()
+        console.log(window.location.pathname)
+        view.setFile()
         const fileID = Number(page.params.id)
         if (!fileID) return goto('/', {replaceState: true})
 
         loadMediaFile(fileID)
+
+        if (!navigationHistory.isRestoring) {
+            navigationHistory.push({
+                navigationUrl: `/media/${fileID}`,
+                navigationWindowType: 'file'
+            });
+        }
     })
 
     $effect(() => {
@@ -295,7 +298,6 @@
     })
 
     onDestroy(() => {
-        if (posterURL) URL.revokeObjectURL(posterURL)
         searchTags.cancel()
     })
 </script>
@@ -339,7 +341,7 @@
                 </div>
 
                 <div id="mediaContent">
-                    <div class="path-header">{mediaFile.path}</div>
+                    <div class="path-header">{mediaFile.path.replace(/\\/g, "/")}</div>
                     <div class="media-wrapper">
                         {#if mediaFile.media_type === 'image'}
                             <img class="content" src={srcPath} alt={mediaFile.path}>
@@ -352,6 +354,7 @@
                                    preload="metadata"
                                    muted
                                    disablepictureinpicture
+                                   poster={posterSrc}
                                    bind:this={videoElement}
                                    tabindex="-1"
                                    onfocus={(e) => e.currentTarget.blur()}
@@ -361,7 +364,7 @@
                             </video>
                         {:else}
                             <div class="content audio">
-                                <img src={posterURL} alt="Album Art">
+                                <img src={posterSrc} alt="Album Art">
                                 <audio src={srcPath} controls controlslist="nodownload" preload="metadata"></audio>
                             </div>
                         {/if}
@@ -506,8 +509,6 @@
           box-shadow: 0 0 .5vw .025vw #0003;
           border-radius: .25vw;
 
-          // Generic styling for direct children spans (Metadata, Header)
-          // For #tags, the tags are no longer direct children, so we handle them in #tags selector
           & > span {
             padding: .25vw;
             box-sizing: border-box;
@@ -533,7 +534,7 @@
           height: 100%;
           display: flex;
           flex-direction: column;
-          overflow: hidden; // Parent prevents scroll of header/input
+          overflow: hidden;
 
           #newTag {
             @include size(100%, 3.75cqh);
@@ -585,9 +586,7 @@
             min-height: 0;
             display: flex;
             flex-direction: column;
-            //scrollbar-gutter: stable;
 
-            // Apply the same styles that were previously on direct children of .mediaData
             & > span {
               padding: .25vw;
               box-sizing: border-box;
@@ -597,7 +596,6 @@
               flex-shrink: 0;
             }
 
-            // Tag styling
             & > .tag {
               display: flex;
               flex-direction: row;

@@ -62,10 +62,9 @@
         if (!settings) return
         const result = await CMD.updateSettings(settings.directories, settings.thumbnails_dir)
         if (result.success) {
-            // syncState.areFilesSynced = false
-            // syncState.areThumbnailsSynced = false
+            const dirResult = await CMD.getThumbnailsDir()
+            if (dirResult.success) settingsState.thumbnailsDir = dirResult.data
             closeSettings()
-            await CMD.startSync()
         }
     }
 
@@ -181,10 +180,10 @@
       flex-direction: column;
       gap: .5vw;
 
-      & > span{
+      & > span {
         cursor: pointer;
 
-        &:hover{
+        &:hover {
           text-decoration: underline;
         }
       }

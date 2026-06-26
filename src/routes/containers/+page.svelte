@@ -3,12 +3,13 @@
     import Sidebar from "../../fragments/Sidebar.svelte";
     import {onMount} from "svelte";
     import {goto} from "$app/navigation";
-    import {containersState, convertIntoFilter, galleryState, settingsState, view} from "../../stores/general.svelte";
+    import {containers, gallery, settingsState, updateFilter, view} from "../../stores/general.svelte";
     import {addContainer, getContainersWithCountPaged, getTotalContainersCount} from "../../utilities/commands";
     import {createDebounce, upperFirstLetterInWords} from "../../utilities/util";
     import {TAG_LAYOUT} from "../../constants/tags";
     import SettingsWindow from "../../fragments/SettingsWindow.svelte";
     import {setupSync} from "../../stores/sync.svelte";
+    import {navigationHistory} from "../../utilities/memento";
 
     let allContainersWithCount: Record<string, number> | undefined = $state()
     let newContainerValue: string | undefined = $state()
@@ -20,12 +21,12 @@
     let lastContentHeight = 0
     let lastContentWidth = 0
 
-    const totalPages: number = $derived(Math.ceil(totalContainers / containersState.pageSize))
-    const showFirstPage = $derived(totalPages > 7 && containersState.pageNum > 4)
-    const showLastPage = $derived(totalPages > 7 && containersState.pageNum < totalPages - 3)
+    const totalPages: number = $derived(Math.ceil(totalContainers / containers.pageSize))
+    const showFirstPage = $derived(totalPages > 7 && containers.pageNum > 4)
+    const showLastPage = $derived(totalPages > 7 && containers.pageNum < totalPages - 3)
     const visiblePages = $derived.by(() => {
         if (totalPages <= 7) return Array.from({length: totalPages}, (_, i) => i + 1)
-        const pageNum = containersState.pageNum
+        const pageNum = containers.pageNum
         if (pageNum <= 4) return [1, 2, 3, 4, 5]
         if (pageNum >= totalPages - 3) return [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
         return [pageNum - 2, pageNum - 1, pageNum, pageNum + 1, pageNum + 2]
@@ -67,12 +68,12 @@
         lastContentWidth = roundedWidth
 
         const size = calculatePageSize(roundedWidth, roundedHeight)
-        if (size === containersState.pageSize) return
+        if (size === containers.pageSize) return
 
-        const firstElementIndex = (containersState.pageNum - 1) * containersState.pageSize
-        containersState.pageSize = size
+        const firstElementIndex = (containers.pageNum - 1) * containers.pageSize
+        containers.pageSize = size
         const newPage = Math.max(1, Math.floor(firstElementIndex / size) + 1)
-        containersState.pageNum = newPage
+        containers.pageNum = newPage
         goToPageInput = newPage
     }
 
@@ -99,15 +100,13 @@
         const trimmed = searchValue.trim()
         if (trimmed === activeSearch) return
         activeSearch = trimmed
-        containersState.pageNum = 1
-        goToPageInput = 1
+        setPage(1)
     }
 
     const clearSearch = () => {
         searchValue = ''
         activeSearch = ''
-        containersState.pageNum = 1
-        goToPageInput = 1
+        setPage(1)
     }
 
     const handleSearchKeydown = (e: KeyboardEvent) => {
@@ -134,22 +133,22 @@
         await addContainer(newContainerValue.toLowerCase())
         newContainerValue = ''
         await Promise.all([
-            loadContainersPage(containersState.pageNum, containersState.pageSize, activeSearch),
+            loadContainersPage(containers.pageNum, containers.pageSize, activeSearch),
             loadTotalCount(activeSearch)
         ])
     }
 
     const setPage = (page: number) => {
-        containersState.pageNum = page
+        containers.pageNum = page
         goToPageInput = page
     }
 
     const prevPage = () => {
-        if (containersState.pageNum > 1) setPage(containersState.pageNum - 1)
+        if (containers.pageNum > 1) setPage(containers.pageNum - 1)
     }
 
     const nextPage = () => {
-        if (containersState.pageNum < totalPages) setPage(containersState.pageNum + 1)
+        if (containers.pageNum < totalPages) setPage(containers.pageNum + 1)
     }
 
     const goToPage = () => setPage(Math.max(1, Math.min(totalPages || 1, goToPageInput)))
@@ -159,10 +158,9 @@
     }
 
     const clickContainerBtn = (container: string) => {
-        const filterString = `$container:${container}`
-        convertIntoFilter(filterString)
-        galleryState.filterContent = filterString
-        galleryState.filterExpanded = true
+        updateFilter(builder => builder.withContainers([container]))
+        gallery.filterContent = `$container:${container}`
+        gallery.filterExpanded = true
         goto('/')
     }
 
@@ -171,8 +169,32 @@
     })
 
     $effect(() => {
-        const page = containersState.pageNum
-        const size = containersState.pageSize
+        const currentItemIndex = (containers.pageNum - 1) * containers.pageSize;
+        const _ = activeSearch;
+
+        if (!navigationHistory.isRestoring) {
+            navigationHistory.push({
+                navigationUrl: '/containers',
+                navigationWindowType: 'containers',
+                firstItemIndex: currentItemIndex,
+                activeSearch: activeSearch
+            });
+        }
+    });
+
+    $effect(() => {
+        if (navigationHistory.isRestoring && navigationHistory.current?.navigationWindowType === 'containers') {
+            if (navigationHistory.current.activeSearch !== undefined) {
+                activeSearch = navigationHistory.current.activeSearch;
+                searchValue = activeSearch;
+            }
+            goToPageInput = containers.pageNum;
+        }
+    })
+
+    $effect(() => {
+        const page = containers.pageNum
+        const size = containers.pageSize
         const search = activeSearch
         loadContainersPage(page, size, search)
         loadTotalCount(search)
@@ -215,6 +237,7 @@
     })
 
     $effect(() => {
+        console.log(window.location.pathname)
         const cleanupPromise = setupSync()
 
         return () => {
@@ -226,7 +249,7 @@
 </script>
 
 {#snippet pageButton(page: number)}
-    <button class="page-btn" class:active={page === containersState.pageNum} onclick={() => setPage(page)}>
+    <button class="page-btn" class:active={page === containers.pageNum} onclick={() => setPage(page)}>
         {page}
     </button>
 {/snippet}
@@ -277,7 +300,7 @@
                 {/if}
 
                 <div id="containers-page-controls">
-                    <button class="nav-btn" onclick={prevPage} disabled={containersState.pageNum <= 1}>◄</button>
+                    <button class="nav-btn" onclick={prevPage} disabled={containers.pageNum <= 1}>◄</button>
 
                     {#if totalPages <= 7}
                         {#each visiblePages as page (page)}
@@ -299,7 +322,7 @@
                         {/if}
                     {/if}
 
-                    <button class="nav-btn" onclick={nextPage} disabled={containersState.pageNum >= totalPages}>►
+                    <button class="nav-btn" onclick={nextPage} disabled={containers.pageNum >= totalPages}>►
                     </button>
 
                     <label for="goto" class="goto-label">Go to</label>

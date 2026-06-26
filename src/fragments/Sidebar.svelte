@@ -1,16 +1,16 @@
 <script lang="ts">
     import '../global.scss'
-    import {galleryState, resetFilter, settingsState, sidebar, view} from "../stores/general.svelte";
+    import {gallery, resetFilter, settingsState, sidebar, view} from "../stores/general.svelte";
 
     const resetPage = () => {
         if (view.isGallery) {
-            galleryState.pageNum = 1
+            gallery.pageNum = 1
             resetFilter()
         }
     }
 </script>
 
-<div id="sidebar-wrapper" class:hidden={sidebar.isHidden}>
+<div id="sidebar-wrapper" class:hidden={sidebar.hidden}>
     <div id="sidebar">
         <nav>
             <a href="/" class="sidebar-btn" id="gallery-btn" class:selected={view.isGallery} onclick={resetPage}>

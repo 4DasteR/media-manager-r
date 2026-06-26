@@ -181,6 +181,8 @@ export const updateSettings = (
 export const syncThumbnails = (): Promise<Result<null>> =>
     invokeWithResult("sync_thumbnails")
 
+export const getThumbnailsDir = (): Promise<Result<string>> => invokeWithResult("get_thumbnails_dir")
+
 export const readThumbnail = async (hash: string): Promise<Result<Uint8Array>> => {
     const result = await invokeWithResult<number[]>("read_thumbnail", {hash})
 

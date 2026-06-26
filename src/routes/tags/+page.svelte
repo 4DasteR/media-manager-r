@@ -3,12 +3,13 @@
     import Sidebar from "../../fragments/Sidebar.svelte";
     import {onMount} from "svelte";
     import {goto} from "$app/navigation";
-    import {convertIntoFilter, galleryState, settingsState, tagsState, view} from "../../stores/general.svelte";
+    import {gallery, settingsState, tags, updateFilter, view} from "../../stores/general.svelte";
     import {addTag, getTagsWithCountPaged, getTotalTagsCount} from "../../utilities/commands";
     import {createDebounce, upperFirstLetterInWords} from "../../utilities/util";
     import {TAG_LAYOUT} from "../../constants/tags";
     import SettingsWindow from "../../fragments/SettingsWindow.svelte";
     import {setupSync} from "../../stores/sync.svelte";
+    import {navigationHistory} from "../../utilities/memento";
 
     let allTagsWithCount: Record<string, number> | undefined = $state()
     let newTagValue: string | undefined = $state()
@@ -20,12 +21,12 @@
     let lastContentHeight = 0
     let lastContentWidth = 0
 
-    const totalPages: number = $derived(Math.ceil(totalTags / tagsState.pageSize))
-    const showFirstPage = $derived(totalPages > 7 && tagsState.pageNum > 4)
-    const showLastPage = $derived(totalPages > 7 && tagsState.pageNum < totalPages - 3)
+    const totalPages: number = $derived(Math.ceil(totalTags / tags.pageSize))
+    const showFirstPage = $derived(totalPages > 7 && tags.pageNum > 4)
+    const showLastPage = $derived(totalPages > 7 && tags.pageNum < totalPages - 3)
     const visiblePages = $derived.by(() => {
         if (totalPages <= 7) return Array.from({length: totalPages}, (_, i) => i + 1)
-        const pageNum = tagsState.pageNum
+        const pageNum = tags.pageNum
         if (pageNum <= 4) return [1, 2, 3, 4, 5]
         if (pageNum >= totalPages - 3) return [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
         return [pageNum - 2, pageNum - 1, pageNum, pageNum + 1, pageNum + 2]
@@ -66,12 +67,12 @@
         lastContentWidth = roundedWidth
 
         const size = calculatePageSize(roundedWidth, roundedHeight)
-        if (size === tagsState.pageSize) return
+        if (size === tags.pageSize) return
 
-        const firstElementIndex = (tagsState.pageNum - 1) * tagsState.pageSize
-        tagsState.pageSize = size
+        const firstElementIndex = (tags.pageNum - 1) * tags.pageSize
+        tags.pageSize = size
         const newPage = Math.max(1, Math.floor(firstElementIndex / size) + 1)
-        tagsState.pageNum = newPage
+        tags.pageNum = newPage
         goToPageInput = newPage
     }
 
@@ -92,15 +93,13 @@
         const trimmed = searchValue.trim()
         if (trimmed === activeSearch) return
         activeSearch = trimmed
-        tagsState.pageNum = 1
-        goToPageInput = 1
+        setPage(1)
     }
 
     const clearSearch = () => {
         searchValue = ''
         activeSearch = ''
-        tagsState.pageNum = 1
-        goToPageInput = 1
+        setPage(1)
     }
 
     const handleSearchKeydown = (e: KeyboardEvent) => {
@@ -127,22 +126,22 @@
         await addTag(newTagValue.toLowerCase())
         newTagValue = ''
         await Promise.all([
-            loadTagsPage(tagsState.pageNum, tagsState.pageSize, activeSearch),
+            loadTagsPage(tags.pageNum, tags.pageSize, activeSearch),
             loadTotalCount(activeSearch)
         ])
     }
 
     const setPage = (page: number) => {
-        tagsState.pageNum = page
+        tags.pageNum = page
         goToPageInput = page
     }
 
     const prevPage = () => {
-        if (tagsState.pageNum > 1) setPage(tagsState.pageNum - 1)
+        if (tags.pageNum > 1) setPage(tags.pageNum - 1)
     }
 
     const nextPage = () => {
-        if (tagsState.pageNum < totalPages) setPage(tagsState.pageNum + 1)
+        if (tags.pageNum < totalPages) setPage(tags.pageNum + 1)
     }
 
     const goToPage = () => setPage(Math.max(1, Math.min(totalPages || 1, goToPageInput)))
@@ -152,10 +151,9 @@
     }
 
     const clickTagBtn = (tag: string) => {
-        const filterString = `$tag:${tag}`
-        convertIntoFilter(filterString)
-        galleryState.filterContent = filterString
-        galleryState.filterExpanded = true
+        updateFilter(builder => builder.withTags([tag]))
+        gallery.filterContent = `$tag:${tag}`
+        gallery.filterExpanded = true
         goto('/')
     }
 
@@ -164,8 +162,32 @@
     })
 
     $effect(() => {
-        const page = tagsState.pageNum
-        const size = tagsState.pageSize
+        const currentItemIndex = (tags.pageNum - 1) * tags.pageSize;
+        const _ = activeSearch;
+
+        if (!navigationHistory.isRestoring) {
+            navigationHistory.push({
+                navigationUrl: '/tags',
+                navigationWindowType: 'tags',
+                firstItemIndex: currentItemIndex,
+                activeSearch: activeSearch
+            });
+        }
+    });
+
+    $effect(() => {
+        if (navigationHistory.isRestoring && navigationHistory.current?.navigationWindowType === 'tags') {
+            if (navigationHistory.current.activeSearch !== undefined) {
+                activeSearch = navigationHistory.current.activeSearch;
+                searchValue = activeSearch;
+            }
+            goToPageInput = tags.pageNum;
+        }
+    })
+
+    $effect(() => {
+        const page = tags.pageNum
+        const size = tags.pageSize
         const search = activeSearch
         loadTagsPage(page, size, search)
         loadTotalCount(search)
@@ -208,6 +230,7 @@
     })
 
     $effect(() => {
+        console.log(window.location.pathname)
         const cleanupPromise = setupSync()
 
         return () => {
@@ -219,7 +242,7 @@
 </script>
 
 {#snippet pageButton(page: number)}
-    <button class="page-btn" class:active={page === tagsState.pageNum} onclick={() => setPage(page)}>
+    <button class="page-btn" class:active={page === tags.pageNum} onclick={() => setPage(page)}>
         {page}
     </button>
 {/snippet}
@@ -268,7 +291,7 @@
                 {/if}
 
                 <div id="tags-page-controls">
-                    <button class="nav-btn" onclick={prevPage} disabled={tagsState.pageNum <= 1}>◄</button>
+                    <button class="nav-btn" onclick={prevPage} disabled={tags.pageNum <= 1}>◄</button>
 
                     {#if totalPages <= 7}
                         {#each visiblePages as page (page)}
@@ -290,7 +313,7 @@
                         {/if}
                     {/if}
 
-                    <button class="nav-btn" onclick={nextPage} disabled={tagsState.pageNum >= totalPages}>►</button>
+                    <button class="nav-btn" onclick={nextPage} disabled={tags.pageNum >= totalPages}>►</button>
 
                     <label for="goto" class="goto-label">Go to</label>
                     <input id="goto" name="goto" class="goto-input" type="number" min="1" max={totalPages}

@@ -5,8 +5,14 @@
     import Menu from "../fragments/Menu.svelte"
 
     import {setupSync} from "../stores/sync.svelte";
+    import {getThumbnailsDir} from "../utilities/commands";
+    import {settingsState} from "../stores/general.svelte";
 
     $effect(() => {
+        getThumbnailsDir().then(r => {
+            if (r.success) settingsState.thumbnailsDir = r.data
+        })
+
         const cleanupPromise = setupSync()
 
         return () => {

@@ -1,10 +1,9 @@
-import type {FilterDuration, GalleryState, TagsState, ViewMode} from "../constants/types"
-import {FILTER_PREFIXES} from "../constants/gallery"
-import {parseDurationFilter} from "../utilities/util";
+import type {ContainersState, FileFilter, GalleryState, TagsState, ViewMode} from "../constants/types"
+import {createFileFilterBuilder, FileFilterBuilder} from "../utilities/fileFilterBuilder";
 
 let hideSidebar: boolean = $state(false)
 export const sidebar = {
-    get isHidden() {
+    get hidden() {
         return hideSidebar
     },
     toggle() {
@@ -12,87 +11,139 @@ export const sidebar = {
     },
 }
 
-export const galleryState: GalleryState = $state({
+const galleryState: GalleryState = $state({
     pageNum: 1,
     pageSize: 12,
     columns: 6,
     rows: 2,
     sortOption: 'Newest',
-    fileFilter: {image: true, video: true, audio: true, only_favorites: false},
+    fileFilter: createFileFilterBuilder().build(),
     filterExpanded: false,
     filterContent: ''
 })
 
-export const tagsState: TagsState = $state({
+export const gallery: GalleryState = {
+    get pageNum() {
+        return galleryState.pageNum
+    },
+    set pageNum(num) {
+        galleryState.pageNum = num
+    },
+
+    get pageSize() {
+        return galleryState.pageSize
+    },
+    set pageSize(size) {
+        galleryState.pageSize = size
+    },
+
+    get columns() {
+        return galleryState.columns
+    },
+    set columns(cols) {
+        galleryState.columns = cols
+    },
+
+    get rows() {
+        return galleryState.rows
+    },
+    set rows(r) {
+        galleryState.rows = r
+    },
+
+    get sortOption() {
+        return galleryState.sortOption
+    },
+    set sortOption(option) {
+        galleryState.sortOption = option
+    },
+
+    get fileFilter() {
+        return galleryState.fileFilter
+    },
+
+    set fileFilter(fileFilter: FileFilter) {
+        galleryState.fileFilter = fileFilter
+    },
+
+    get filterExpanded() {
+        return galleryState.filterExpanded
+    },
+
+    set filterExpanded(expanded) {
+        galleryState.filterExpanded = expanded
+    },
+
+    get filterContent() {
+        return galleryState.filterContent
+    },
+    set filterContent(content) {
+        galleryState.filterContent = content
+    }
+}
+
+const tagsState: TagsState = $state({
     pageNum: 1,
     pageSize: 150
 })
 
-export const containersState = $state({
+export const tags: TagsState = {
+    get pageNum() {
+        return tagsState.pageNum
+    },
+    set pageNum(num) {
+        tagsState.pageNum = num
+    },
+
+    get pageSize() {
+        return tagsState.pageSize
+    },
+    set pageSize(size) {
+        tagsState.pageSize = size
+    }
+}
+
+const containersState: ContainersState = $state({
     pageNum: 1,
     pageSize: 50,
 })
 
+export const containers: ContainersState = {
+    get pageNum() {
+        return containersState.pageNum
+    },
+    get pageSize() {
+        return containersState.pageSize
+    },
+    set pageNum(num: number) {
+        containersState.pageNum = num
+    },
+    set pageSize(size: number) {
+        containersState.pageSize = size
+    }
+}
+
 export const resetFilter = () => {
     galleryState.filterContent = ''
-    galleryState.fileFilter = {image: true, video: true, audio: true, only_favorites: false}
+    galleryState.fileFilter = createFileFilterBuilder().build()
     galleryState.filterExpanded = false
 }
 
+export const updateFilter = (updater: (builder: FileFilterBuilder) => FileFilterBuilder) => {
+    const builder = createFileFilterBuilder(gallery.fileFilter)
+    galleryState.fileFilter = updater(builder).build()
+}
+
 export const filterToggle = (type: 'image' | 'video' | 'audio') => {
-    const filter = galleryState.fileFilter
-
-    if (!filter[type]) {
-        filter[type] = true
-        return
-    }
-
-    const activeCount = [filter.image, filter.video, filter.audio]
-        .filter(Boolean).length
-
-    if (activeCount > 1) {
-        filter[type] = false
-    }
+    updateFilter(builder => builder.toggleType(type))
 }
 
 export const convertIntoFilter = (filterString?: string) => {
-    const filter = galleryState.fileFilter
-
-    delete filter.names
-    delete filter.tags
-    delete filter.extensions
-    delete filter.durations
-
-    if (!filterString?.length) return
-
-    const names: string[] = []
-    const tags: string[] = []
-    const extensions: string[] = []
-    const durations: FilterDuration[] = []
-
-    for (const part of filterString.split(';')) {
-        const segment = part.trim()
-        if (!segment) continue
-
-        if (segment.startsWith(FILTER_PREFIXES.tag)) {
-            const value = segment.slice(FILTER_PREFIXES.tag.length).trim()
-            if (value) tags.push(value)
-        } else if (segment.startsWith(FILTER_PREFIXES.ext)) {
-            const value = segment.slice(FILTER_PREFIXES.ext.length).trim()
-            if (value) extensions.push(value)
-        } else if (segment.startsWith(FILTER_PREFIXES.dur)) {
-            const value = segment.slice(FILTER_PREFIXES.dur.length).trim()
-            const duration = parseDurationFilter(value)
-            if (duration) durations.push(duration)
-        } else {
-            names.push(segment)
-        }
+    if (!filterString?.length) {
+        updateFilter(builder => builder.reset())
+        return
     }
-
-    if (names.length) filter.names = names
-    if (tags.length) filter.tags = tags
-    if (extensions.length) filter.extensions = extensions
-    if (durations.length) filter.durations = durations
+    updateFilter(builder => builder.fromString(filterString))
 }
 
 let viewMode: ViewMode = $state('gallery')
@@ -117,12 +168,13 @@ export const view = {
     setContainers() {
         viewMode = 'containers'
     },
-    clear() {
-        viewMode = null
+    setFile() {
+        viewMode = 'file'
     },
 }
 
 let settingsOpen: boolean = $state(false)
+let thumbnailsDirInner: string = $state("")
 export const settingsState = {
     get isOpened() {
         return settingsOpen
@@ -130,4 +182,20 @@ export const settingsState = {
     toggle() {
         settingsOpen = !settingsOpen
     },
+    get thumbnailsDir() {
+        return thumbnailsDirInner
+    },
+    set thumbnailsDir(dir: string) {
+        thumbnailsDirInner = dir
+    }
+}
+
+let filterBuilderOpen: boolean = $state(false)
+export const filterBuilderState = {
+    get isOpened() {
+        return filterBuilderOpen
+    },
+    toggle() {
+        filterBuilderOpen = !filterBuilderOpen
+    }
 }

@@ -1,4 +1,4 @@
-export type ViewMode = "gallery" | "tags" | "containers" | "favourites" | "settings" | null
+export type ViewMode = "gallery" | "tags" | "containers" | "favourites" | "settings" | "file"
 
 export interface MediaFileRaw {
     file_id: number
@@ -29,6 +29,12 @@ export interface Tag {
 export interface Container {
     container_id: number
     name: string
+}
+
+export interface DynamicCollection {
+    collection_id: number
+    name: string
+    filter_query: string
 }
 
 interface MediaFileBase {
@@ -127,19 +133,64 @@ export interface FileFilter {
     only_favorites: boolean
     names?: string[]
     tags?: string[]
+    exclude_tags?: string[]
+    containers?: string[]
     extensions?: string[]
     durations?: FilterDuration[]
+    dates?: FilterDate[]
+    resolutions?: FilterResolution[]
 }
 
-export interface TagsState {
-    pageNum: number
-    pageSize: number
-}
-
-type FilterDuration =
+export type FilterDuration =
     | { type: "Exact"; value: number }
     | { type: "Range"; value: [number, number] }
     | { type: "GreaterThan"; value: number }
     | { type: "GreaterThanEq"; value: number }
     | { type: "LessThan"; value: number }
     | { type: "LessThanEq"; value: number }
+
+export type FilterDate =
+    | { type: 'Exact'; value: number }
+    | { type: 'Year'; value: number }
+    | { type: 'Month'; value: [number, number] }
+    | { type: 'YearRange'; value: [number, number] }
+    | { type: 'Range'; value: [number, number] }
+    | { type: 'Before'; value: number }
+    | { type: 'After'; value: number }
+
+export type FilterResolution =
+    | { type: 'Exact'; value: [number, number, boolean] } // [width, height, bothOrientations]
+    | { type: 'Tolerance'; value: [number, number, number, boolean] } // [width, height, tolerance, bothOrientations]
+    | { type: 'Width', value: number }
+    | { type: 'Height', value: number }
+    | { type: 'WidthTolerance', value: [number, number] }    // [width, percent]
+    | { type: 'HeightTolerance', value: [number, number] }   // [height, percent]
+    | { type: 'WidthGreater', value: number }
+    | { type: 'WidthGreaterEq', value: number }
+    | { type: 'WidthLess', value: number }
+    | { type: 'WidthLessEq', value: number }
+    | { type: 'HeightGreater', value: number }
+    | { type: 'HeightGreaterEq', value: number }
+    | { type: 'HeightLess', value: number }
+    | { type: 'HeightLessEq', value: number }
+    | { type: 'AspectRatio', value: [number, number] };      // [ratio, percent]
+
+export interface TagsState {
+    pageNum: number
+    pageSize: number
+}
+
+export interface ContainersState {
+    pageNum: number
+    pageSize: number
+}
+
+export interface NavigationMemento {
+    navigationUrl: string
+    navigationWindowType: "gallery" | "tags" | "containers" | "file"
+    firstItemIndex?: number // Replaces pageNum and pageSize to be resize-resistant
+    filterContent?: string // Only for gallery
+    fileFilter?: FileFilter
+    sortOption?: SortOption
+    activeSearch?: string // For tags/containers searches
+}

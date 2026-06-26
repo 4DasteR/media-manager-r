@@ -1,10 +1,10 @@
 <script lang="ts">
     import '../global.scss'
-    import {galleryState, resetFilter, sidebar, view} from "../stores/general.svelte";
+    import {gallery, resetFilter, sidebar, view} from "../stores/general.svelte";
 
     const resetPage = () => {
         if (view.isGallery) {
-            galleryState.pageNum = 1
+            gallery.pageNum = 1
             resetFilter()
         }
     }

@@ -7,11 +7,12 @@
         formatPath,
         formatResolution,
         makeBlobURL,
+        parseResFilter,
         trimText,
         upperFirstLetter,
         upperFirstLetterInWords
     } from "../../utilities/util"
-    import {convertIntoFilter, galleryState, resetFilter} from "../../stores/general.svelte";
+    import {gallery, resetFilter, updateFilter} from "../../stores/general.svelte";
 
     const {mediaFile, srcUrl, thumbnailsLoaded}: {
         mediaFile: MediaFile,
@@ -21,7 +22,7 @@
 
     let fallBack: string | undefined = $state()
 
-    const namePath = $derived.by(() => formatPath(mediaFile.path))
+    const namePath = $derived.by(() => formatPath(mediaFile.path.replace(/\\/g, "/")))
 
     $effect(() => {
         let activeUrl: string | undefined;
@@ -66,17 +67,35 @@
 
     const filterByType = (type: 'image' | 'video' | 'audio') => {
         resetFilter()
-        galleryState.fileFilter.image = type === 'image'
-        galleryState.fileFilter.video = type === 'video'
-        galleryState.fileFilter.audio = type === 'audio'
+        updateFilter(builder =>
+            builder
+                .withImage(type === 'image')
+                .withVideo(type === 'video')
+                .withAudio(type === 'audio')
+        )
     }
 
-    const filterBy = (prefix: 'tag' | 'ext', value: string) => {
+    const filterBy = (prefix: 'tag' | 'ext' | 'res', value: string) => {
         resetFilter()
-        galleryState.filterContent = `$${prefix}:${value}`
-        convertIntoFilter(galleryState.filterContent)
-        galleryState.filterExpanded = true
-        galleryState.pageNum = 1
+
+        value = value.replace(/×/g, "x")
+        updateFilter(builder => {
+            switch (prefix) {
+                case "tag":
+                    return builder.withTags([value])
+                case "ext":
+                    return builder.withExtensions([value])
+                case "res":
+                    const res = parseResFilter(value)
+                    return (res) ? builder.withResolutions([res]) : builder
+                default:
+                    return builder
+            }
+        })
+
+        gallery.filterContent = `$${prefix}:${value}`
+        gallery.filterExpanded = true
+        gallery.pageNum = 1
     }
 </script>
 
@@ -99,9 +118,10 @@
             {mediaFile.extension.toUpperCase()}
         </button>
         {#if resolution}
-            <div class="tag" title={resolution.size !== resolution.standard ? resolution.size : undefined}>
+            <button class="tag" title={resolution.size !== resolution.standard ? resolution.size : undefined}
+                    onclick={() => filterBy('res', resolution.standard)}>
                 {resolution.standard}
-            </div>
+            </button>
         {/if}
         {#if duration}
             <div class="tag">{duration}</div>

@@ -1,5 +1,5 @@
 import {STANDARD_RESOLUTIONS, UNIT} from "../constants/general";
-import type {FilterDuration} from "../constants/types";
+import type {FilterDate, FilterDuration, FilterResolution} from "../constants/types";
 
 export const trimText = (text: string, threshold: number = 50): string => {
     return (text.length < threshold) ? text : text.substring(0, threshold) + '...'
@@ -156,4 +156,118 @@ export const parseDurationFilter = (value: string): FilterDuration | null => {
     const seconds = parseDurationString(value)
     if (seconds === null) return null
     return {type: 'Exact', value: seconds}
+}
+
+export function parseDateFilter(value: string): FilterDate | null {
+    const yearRangeMatch = value.match(/^(\d{4})\.\.(\d{4})$/);
+    if (yearRangeMatch) {
+        return {
+            type: 'YearRange',
+            value: [parseInt(yearRangeMatch[1], 10), parseInt(yearRangeMatch[2], 10)]
+        };
+    }
+
+    const beforeMatch = value.match(/^<(\d{4}-\d{2}-\d{2})$/);
+    if (beforeMatch) {
+        const timestamp = new Date(`${beforeMatch[1]}T00:00:00Z`).getTime() / 1000;
+        return {type: 'Before', value: Math.floor(timestamp)};
+    }
+
+    const afterMatch = value.match(/^>(\d{4}-\d{2}-\d{2})$/);
+    if (afterMatch) {
+        const timestamp = new Date(`${afterMatch[1]}T00:00:00Z`).getTime() / 1000;
+        return {type: 'After', value: Math.floor(timestamp)};
+    }
+
+    const dateMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateMatch) {
+        const timestamp = new Date(`${value}T00:00:00Z`).getTime() / 1000;
+        return {type: 'Exact', value: Math.floor(timestamp)};
+    }
+
+    const monthMatch = value.match(/^(\d{4})-(\d{2})$/);
+    if (monthMatch) {
+        return {
+            type: 'Month',
+            value: [parseInt(monthMatch[1], 10), parseInt(monthMatch[2], 10)]
+        };
+    }
+
+    const yearMatch = value.match(/^(\d{4})$/);
+    if (yearMatch) {
+        return {type: 'Year', value: parseInt(yearMatch[1], 10)};
+    }
+
+    return null;
+}
+
+export const parseResFilter = (value: string): FilterResolution | null => {
+    const exactMatch = value.match(/^(~)?(\d+)[xX](\d+)(?:~(\d+(?:\.\d+)?))?$/);
+    if (exactMatch) {
+        const w = parseInt(exactMatch[2], 10);
+        const h = parseInt(exactMatch[3], 10);
+        const isApprox = !!exactMatch[1];
+        const tol = exactMatch[4] ? parseFloat(exactMatch[4]) : (isApprox ? 5 : 0);
+
+        if (tol > 0) return {type: 'Tolerance', value: [w, h, tol, false]};
+        return {type: 'Exact', value: [w, h, false]};
+    }
+
+    const nameMatch = value.match(/^(~)?([^~]+?)(?:~(\d+(?:\.\d+)?))?$/);
+    if (nameMatch) {
+        const isApprox = !!nameMatch[1];
+        const nameToFind = nameMatch[2].trim().toLowerCase();
+        const tol = nameMatch[3] ? parseFloat(nameMatch[3]) : (isApprox ? 5 : 0);
+
+        const found = STANDARD_RESOLUTIONS.find(r =>
+            r.name.toLowerCase() === nameToFind ||
+            (r.aliases && r.aliases.some(alias => alias.toLowerCase() === nameToFind))
+        );
+
+        if (found) {
+            if (tol > 0) return {type: 'Tolerance', value: [found.width, found.height, tol, true]};
+            return {type: 'Exact', value: [found.width, found.height, true]};
+        }
+    }
+
+    return null;
+}
+
+const parseDimensionFilter = (dim: 'w' | 'h', value: string): FilterResolution | null => {
+    const match = value.match(/^(>=|<=|>|<)?(~)?(\d+)(?:~(\d+(?:\.\d+)?))?$/);
+    if (!match) return null;
+
+    const op = match[1] || '=';
+    const isApprox = !!match[2];
+    const val = parseInt(match[3], 10);
+    const tol = match[4] ? parseFloat(match[4]) : (isApprox ? 5 : 0);
+
+    if (tol > 0) {
+        return dim === 'w'
+            ? {type: 'WidthTolerance', value: [val, tol]}
+            : {type: 'HeightTolerance', value: [val, tol]};
+    }
+
+    if (op === '>=') return dim === 'w' ? {type: 'WidthGreaterEq', value: val} : {type: 'HeightGreaterEq', value: val};
+    if (op === '>') return dim === 'w' ? {type: 'WidthGreater', value: val} : {type: 'HeightGreater', value: val};
+    if (op === '<=') return dim === 'w' ? {type: 'WidthLessEq', value: val} : {type: 'HeightLessEq', value: val};
+    if (op === '<') return dim === 'w' ? {type: 'WidthLess', value: val} : {type: 'HeightLess', value: val};
+
+    return dim === 'w' ? {type: 'Width', value: val} : {type: 'Height', value: val};
+}
+
+export const parseWidthFilter = (value: string): FilterResolution | null => parseDimensionFilter('w', value);
+export const parseHeightFilter = (value: string): FilterResolution | null => parseDimensionFilter('h', value);
+
+export const parseAspectFilter = (value: string): FilterResolution | null => {
+    const arMatch = value.match(/^(\d+):(\d+)(?:~(\d+(?:\.\d+)?))?$/);
+    if (arMatch) {
+        const w = parseInt(arMatch[1], 10);
+        const h = parseInt(arMatch[2], 10);
+        if (h === 0) return null;
+        const ratio = w / h;
+        const tol = arMatch[3] ? parseFloat(arMatch[3]) : 5;
+        return {type: 'AspectRatio', value: [ratio, tol]};
+    }
+    return null;
 }
