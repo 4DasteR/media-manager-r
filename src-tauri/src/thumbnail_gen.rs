@@ -1,4 +1,4 @@
-use crate::data_sync::MediaType;
+use crate::sync::data_sync::MediaType;
 use fast_image_resize::images::Image;
 use fast_image_resize::pixels::PixelType;
 use fast_image_resize::{
@@ -196,6 +196,24 @@ fn read_image_orientation(path: &str) -> ImageResult<Orientation> {
         .unwrap_or(Ok(Orientation::NoTransforms))
 }
 
+fn extract_embedded_cover(input_path: &str) -> Result<DynamicImage, ThumbnailError> {
+    let tagged_file = Probe::open(input_path)?.read()?;
+
+    let picture = tagged_file
+        .primary_tag()
+        .and_then(|tag| tag.pictures().first())
+        .or_else(|| {
+            tagged_file
+                .tags()
+                .first()
+                .and_then(|tag| tag.pictures().first())
+        })
+        .ok_or("No embedded picture found in media file")?;
+
+    let img = image::load_from_memory(picture.data())?;
+    Ok(img)
+}
+
 pub fn generate_thumbnail_from_image(
     input_path: &str,
     hash: &str,
@@ -215,6 +233,12 @@ pub fn generate_thumbnail_from_video(
     hash: &str,
     thumbnail_dir: &str,
 ) -> Result<(), ThumbnailError> {
+    if let Ok(img) = extract_embedded_cover(input_path) {
+        if process_and_save_thumbnail(img, hash, thumbnail_dir).is_ok() {
+            return Ok(());
+        }
+    }
+
     let ffmpeg_exe = ffmpeg_path();
 
     for seek_time in ["00:00:15", "00:00:05", "00:00:00"] {
@@ -256,20 +280,7 @@ pub fn generate_thumbnail_from_audio(
     hash: &str,
     thumbnail_dir: &str,
 ) -> Result<(), ThumbnailError> {
-    let tagged_file = Probe::open(input_path)?.read()?;
-
-    let picture = tagged_file
-        .primary_tag()
-        .and_then(|tag| tag.pictures().first())
-        .or_else(|| {
-            tagged_file
-                .tags()
-                .first()
-                .and_then(|tag| tag.pictures().first())
-        })
-        .ok_or("No embedded picture found in audio file")?;
-
-    let img = image::load_from_memory(picture.data())?;
+    let img = extract_embedded_cover(input_path)?;
     process_and_save_thumbnail(img, hash, thumbnail_dir)
 }
 
