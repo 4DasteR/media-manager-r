@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
+use crate::sync::thumbnail_sync::sync;
 use crate::thumbnail_gen::THUMBNAIL_PREFIX;
-use crate::thumbnail_sync::sync;
 use crate::util::get_dir_or_app_data;
 use rayon::iter::ParallelIterator;
 use rayon::prelude::IntoParallelIterator;
@@ -13,6 +13,17 @@ use tauri::Manager;
 
 static THUMBNAIL_GEN_FLAG: AtomicBool = AtomicBool::new(false);
 static THUMBNAIL_GEN_PENDING: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn get_thumbnails_dir(app_handle: tauri::AppHandle) -> Result<String, ApplicationError> {
+    let state = app_handle.state::<AppState>();
+    let thumbnails_dir = get_dir_or_app_data(
+        &state.settings.read()?.thumbnails_dir,
+        &app_handle,
+        THUMBNAIL_PREFIX,
+    )?;
+    Ok(thumbnails_dir)
+}
 
 #[tauri::command]
 pub async fn read_thumbnail(
