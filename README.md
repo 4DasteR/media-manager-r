@@ -77,6 +77,7 @@ Media Manager R is a multiplatform desktop application designed for efficient ma
 - Parsing functions in [util.ts](./src/utilities/util.ts)
 - Gallery search bar and filter builder window chip elements.
 - Generating new FileFilter enums *to_sql* implementations, due to their repetetive implementation logic.
+- Generating of seeding tags now and in the future.
 
 ## Attributions
 - Designing, development, programming: [4DasteR](https://github.com/4DasteR)
