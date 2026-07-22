@@ -4,9 +4,9 @@ mod commands;
 mod config_loader;
 mod file_watcher;
 mod service;
+mod sync;
 mod thumbnail_gen;
 mod util;
-mod sync;
 
 use crate::app_state::AppState;
 use crate::commands::data_commands::*;
@@ -96,6 +96,9 @@ pub fn run() {
             get_containers_like,
             get_containers_with_count_paged,
             get_thumbnails_dir,
+            get_collections,
+            add_collection_or_replace,
+            delete_collection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

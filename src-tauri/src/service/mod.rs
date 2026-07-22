@@ -1,6 +1,7 @@
 pub mod container_service;
 pub mod file_service;
 pub mod tag_service;
+pub mod collection_service;
 
 use rusqlite::{params, Connection, Row};
 

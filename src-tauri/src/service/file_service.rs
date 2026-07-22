@@ -800,7 +800,7 @@ impl FileService {
             Ok(_) => Ok(()),
             Err(e) => {
                 if e.kind() == io::ErrorKind::CrossesDevices {
-                    if let Err(copy_err) = fs::copy(source, &dest) {
+                    if let Err(copy_err) = fs::copy(source, dest) {
                         let _ = fs::remove_file(dest);
                         return Err(copy_err);
                     }

@@ -45,7 +45,7 @@ impl VolumeCache {
 
         let volumes = stmt
             .query_map([], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                Ok((row.get(0)?, row.get(1)?))
             })?
             .filter_map(Result::ok)
             .collect();

@@ -31,7 +31,7 @@ pub fn get_cpus() -> usize {
 
 pub fn sync_app_data(app_handle: &tauri::AppHandle, conn: &mut Connection, dirs: &[String]) {
     let _ = &app_handle.emit("sync-started", ());
-    match data_sync::sync_database_with_filesystem(&app_handle, conn, dirs) {
+    match data_sync::sync_database_with_filesystem(app_handle, conn, dirs) {
         Ok(_) => {
             let _ = app_handle.emit("sync-completed", true);
         }

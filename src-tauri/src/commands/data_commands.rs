@@ -1,6 +1,7 @@
 use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::data_sync::{FileMetadataExtended, FileMetadataWithTags};
+use crate::service::collection_service::{CollectionService, DynamicCollection};
 use crate::service::container_service::{Container, ContainerService};
 use crate::service::file_service::{FileFilter, FileService, SortOption};
 use crate::service::tag_service::{Tag, TagService};
@@ -236,6 +237,34 @@ pub fn remove_container_from_file(
 ) -> Result<(), ApplicationError> {
     let conn = get_conn(&state)?;
     ContainerService::remove_from_file(&conn, file_id, container_id).map_err(ApplicationError::from)
+}
+
+#[tauri::command]
+pub fn get_collections(
+    state: tauri::State<AppState>,
+    search: Option<String>,
+) -> Result<Vec<DynamicCollection>, ApplicationError> {
+    let conn = get_conn(&state)?;
+    CollectionService::get(&conn, search.as_deref()).map_err(ApplicationError::from)
+}
+
+#[tauri::command]
+pub fn add_collection_or_replace(
+    state: tauri::State<AppState>,
+    collection_name: String,
+    filter_query: String,
+) -> Result<(), ApplicationError> {
+    let conn = get_conn(&state)?;
+    CollectionService::upsert(&conn, collection_name, filter_query).map_err(ApplicationError::from)
+}
+
+#[tauri::command]
+pub fn delete_collection(
+    state: tauri::State<AppState>,
+    collection_name: String,
+) -> Result<(), ApplicationError> {
+    let conn = get_conn(&state)?;
+    CollectionService::delete(&conn, collection_name).map_err(ApplicationError::from)
 }
 
 #[tauri::command]

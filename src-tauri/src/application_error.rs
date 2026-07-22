@@ -20,6 +20,9 @@ pub enum ApplicationError {
     #[error(transparent)]
     Container(crate::service::container_service::ContainerError),
 
+    #[error(transparent)]
+    Collection(crate::service::collection_service::CollectionError),
+
     #[error("Database query error")]
     Query(#[from] rusqlite::Error),
 
@@ -69,6 +72,12 @@ impl From<crate::tag_service::TagError> for ApplicationError {
 impl From<crate::service::container_service::ContainerError> for ApplicationError {
     fn from(err: crate::service::container_service::ContainerError) -> Self {
         ApplicationError::Container(err)
+    }
+}
+
+impl From<crate::service::collection_service::CollectionError> for ApplicationError {
+    fn from(err: crate::service::collection_service::CollectionError) -> Self {
+        ApplicationError::Collection(err)
     }
 }
 
@@ -150,6 +159,11 @@ impl serde::Serialize for ApplicationError {
             },
             ApplicationError::Container(e) => ErrorResponse {
                 error_type: "Container".to_string(),
+                message: e.to_string(),
+                source: e.source().map(|s| s.to_string()),
+            },
+            ApplicationError::Collection(e) => ErrorResponse {
+                error_type: "Dynamic Collection".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },

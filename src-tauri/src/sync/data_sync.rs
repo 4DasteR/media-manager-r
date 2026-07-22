@@ -287,7 +287,7 @@ fn load_metadata_from_db(
     conn: &Connection,
 ) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
     let mut stmt = conn.prepare(
-        "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size 
+        "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size
          FROM files f
          JOIN volumes v ON f.volume_id = v.id
          WHERE v.available = 1",
@@ -334,7 +334,7 @@ pub fn sync_database_with_filesystem(
                 settings.save().map_err(|e| e.to_string())?;
             }
 
-            let _ = state
+            state
                 .file_watcher
                 .lock()?
                 .start(updated_dirs, app_handle.clone())
