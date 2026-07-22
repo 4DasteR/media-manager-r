@@ -17,7 +17,7 @@ Media Manager R is a multiplatform desktop application designed for efficient ma
   - Notify
 
 > **Note:** <br>
-> Full list of backend dependencies is available in [cargo.toml](./src-tauri/cargo.toml) file.
+> Full list of backend dependencies is available in [cargo.toml](./src-tauri/Cargo.toml) file.
 
 ## Features
 - Automatic database-filesystem synchronization mechanism, with disks' changes detection and correction
