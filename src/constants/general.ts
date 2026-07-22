@@ -130,7 +130,7 @@ export const STANDARD_RESOLUTIONS: Resolution[] = [
     { width: 240, height: 160, name: 'HQVGA' },
     { width: 176, height: 144, name: 'QCIF', aliases: ['Quarter CIF'] },
     { width: 160, height: 120, name: 'QQVGA' },
-];
+] as const;
 
 export const UNIT = {
     GB: 1073741824,

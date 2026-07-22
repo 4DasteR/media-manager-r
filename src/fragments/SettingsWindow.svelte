@@ -182,6 +182,7 @@
 
       & > span {
         cursor: pointer;
+        color: var(--color-primary);
 
         &:hover {
           text-decoration: underline;

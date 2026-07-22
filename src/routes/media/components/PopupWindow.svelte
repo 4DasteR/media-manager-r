@@ -146,6 +146,7 @@
     padding: 1vw;
     box-sizing: border-box;
     gap: .75vw;
+    user-select: none;
 
     label {
       display: flex;

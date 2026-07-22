@@ -230,7 +230,6 @@
     })
 
     $effect(() => {
-        console.log(window.location.pathname)
         const cleanupPromise = setupSync()
 
         return () => {

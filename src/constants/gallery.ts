@@ -18,6 +18,7 @@ export const LAYOUT = {
   MAX_ROWS: 3,
   MAX_PAGE_SIZE: 24,
   DEBOUNCE_MS: 150,
+  MAX_THUMBNAILS_CACHE: 120,
 } as const;
 
 export const FILTER_PREFIXES = {

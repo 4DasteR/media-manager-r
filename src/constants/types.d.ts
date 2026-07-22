@@ -188,9 +188,9 @@ export interface ContainersState {
 export interface NavigationMemento {
     navigationUrl: string
     navigationWindowType: "gallery" | "tags" | "containers" | "file"
-    firstItemIndex?: number // Replaces pageNum and pageSize to be resize-resistant
-    filterContent?: string // Only for gallery
-    fileFilter?: FileFilter
-    sortOption?: SortOption
-    activeSearch?: string // For tags/containers searches
+    firstItemIndex?: number //gallery
+    filterContent?: string //gallery
+    fileFilter?: FileFilter //gallery
+    sortOption?: SortOption //gallery
+    activeSearch?: string //tags/containers
 }

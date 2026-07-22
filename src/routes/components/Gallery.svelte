@@ -3,7 +3,7 @@
     import type {FileFilter, MediaFile, SortOption} from "../../constants/types"
     import MediaCard from "./MediaCard.svelte"
     import {listen, type UnlistenFn} from "@tauri-apps/api/event"
-    import {onMount} from 'svelte'
+    import {onMount, untrack} from 'svelte'
     import * as CMD from "../../utilities/commands"
     import {
         convertIntoFilter,
@@ -27,21 +27,26 @@
     let thumbnailsLoaded: boolean = $state(false);
 
     //UI
-    let dropdownOpen = $state(false)
+    let dropdownOpen: boolean = $state(false)
     let menuPosition = $state({top: 0, left: 0, width: 0})
     let thumbnailUrls: Record<string, string> = $state({})
     let isFiltered: boolean = $state(false)
     let goToPageInput: number = $derived(gallery.pageNum)
 
     // Filter chips
-    let filterInputText = $state("")
+    let filterInputText: string = $state("")
     let filterInputRef: HTMLInputElement | undefined = $state()
-    let editingChipIndex = $state<number | null>(null)
-    let editingChipValue = $state("")
+    let editingChipIndex: number | null = $state(null)
+    let editingChipValue: string = $state("")
     let editChipInputRef: HTMLInputElement | undefined = $state()
-    let focusedChipIndex = $state<number | null>(null)
+    let focusedChipIndex: number | null = $state(null)
     let chipRefs: HTMLSpanElement[] = $state([])
     let filterAreaRef: HTMLDivElement | undefined = $state()
+
+    // Preloading & Cache
+    const objectUrlCache = new Map<string, string>()
+    const pageDataCache = new Map<number, MediaFile[]>()
+    let isPreloading = false
 
     const isInsideFilterArea = (target: EventTarget | null) =>
         target instanceof Node && !!filterAreaRef?.contains(target)
@@ -213,7 +218,6 @@
     }
 
     const handleChipBlur = () => {
-        // Small delay to check if focus moved to another chip or back to input
         requestAnimationFrame(() => {
             const active = document.activeElement
             const isChipFocused = chipRefs.some(ref => ref === active)
@@ -275,6 +279,8 @@
         const {size, cols, rows} = calculateLayout(width, height)
         if (size === gallery.pageSize && cols === gallery.columns) return
 
+        invalidatePageCache()
+
         const firstElementIndex = (gallery.pageNum - 1) * gallery.pageSize
         gallery.pageSize = size
         gallery.columns = cols
@@ -289,7 +295,14 @@
     const debouncedPageNav = createDebounce((action: () => void) => action(), 50)
 
     const getMediaFiles = async (page: number, size: number, sort: SortOption, filter: FileFilter) => {
-        mediaFileDataArr = await CMD.getPage(page, size, sort, filter)
+        if (pageDataCache.has(page)) {
+            mediaFileDataArr = pageDataCache.get(page)
+        } else {
+            const data = await CMD.getPage(page, size, sort, filter)
+            pageDataCache.set(page, data)
+            mediaFileDataArr = data
+        }
+        maintainPageCache(page)
     }
 
     const getTotalFilesData = async () => {
@@ -300,28 +313,102 @@
         }
     }
 
-    const loadThumbnails = async () => {
-        if (!mediaFileDataArr) return
-        if (mediaFileDataArr.length === 0) return
-        const result = await CMD.readThumbnails(mediaFileDataArr.map(f => f.hash))
-        if (result.success) {
-            const newUrls: Record<string, string> = {}
+    const maintainPageCache = (currentPage: number) => {
+        const MAX_DISTANCE = 4;
+        for (const key of pageDataCache.keys()) {
+            if (Math.abs(key - currentPage) > MAX_DISTANCE) {
+                pageDataCache.delete(key);
+            }
+        }
+    }
 
-            for (const [hash, bytes] of Object.entries(result.data)) {
-                if (thumbnailUrls[hash]) {
-                    newUrls[hash] = thumbnailUrls[hash]
-                    continue
+    const invalidatePageCache = () => {
+        pageDataCache.clear();
+    }
+
+    const fetchAndCacheThumbnails = async (hashes: string[], keepHashes: Set<string>) => {
+        const missingHashes = hashes.filter(h => !objectUrlCache.has(h))
+
+        if (missingHashes.length > 0) {
+            const result = await CMD.readThumbnails(missingHashes)
+            if (result.success) {
+                for (const [hash, bytes] of Object.entries(result.data)) {
+                    objectUrlCache.set(hash, makeBlobURL(bytes))
                 }
-
-                newUrls[hash] = makeBlobURL(bytes)
             }
+        }
 
-            for (const [hash, url] of Object.entries(thumbnailUrls)) {
-                if (!newUrls[hash]) URL.revokeObjectURL(url)
+        if (objectUrlCache.size > LAYOUT.MAX_THUMBNAILS_CACHE) {
+            for (const [hash, url] of objectUrlCache.entries()) {
+                if (!keepHashes.has(hash)) {
+                    URL.revokeObjectURL(url)
+                    objectUrlCache.delete(hash)
+                }
             }
+        }
+    }
 
-            thumbnailUrls = newUrls
-            thumbnailsLoaded = true
+    const loadThumbnails = async () => {
+        if (!mediaFileDataArr || mediaFileDataArr.length === 0) return
+
+        const currentHashes = mediaFileDataArr.map(f => f.hash)
+        const keepHashes = new Set(currentHashes)
+
+        await fetchAndCacheThumbnails(currentHashes, keepHashes)
+
+        const newUrls: Record<string, string> = {}
+        for (const hash of currentHashes) {
+            if (objectUrlCache.has(hash)) {
+                newUrls[hash] = objectUrlCache.get(hash)!
+            }
+        }
+
+        thumbnailUrls = newUrls
+        thumbnailsLoaded = true
+
+        preloadAdjacentPages(keepHashes).then()
+    }
+
+    const preloadAdjacentPages = async (keepHashes: Set<string>) => {
+        if (isPreloading) return
+        isPreloading = true
+
+        try {
+            const RANGE_AHEAD = 2
+            const RANGE_BEHIND = 2
+
+            const pagesToPreload = Array.from({length: RANGE_AHEAD + RANGE_BEHIND + 1})
+                .reduce<number[]>((validPages, _, i) => {
+                    const targetPage = gallery.pageNum + i - RANGE_BEHIND
+
+                    if (targetPage !== gallery.pageNum && targetPage >= 1 && targetPage <= totalPages) {
+                        validPages.push(targetPage)
+                    }
+                    return validPages
+                }, [])
+                .sort((a, b) => {
+                    const distA = Math.abs(a - gallery.pageNum)
+                    const distB = Math.abs(b - gallery.pageNum)
+
+                    return distA === distB ? b - a : distA - distB
+                })
+
+            for (const page of pagesToPreload) {
+                let data = pageDataCache.get(page)
+                if (!data) {
+                    data = await CMD.getPage(page, gallery.pageSize, gallery.sortOption, gallery.fileFilter)
+                    if (data && data.length > 0) {
+                        pageDataCache.set(page, data)
+                    }
+                }
+                if (data && data.length > 0) {
+                    const hashes = data.map(f => f.hash)
+                    hashes.forEach(h => keepHashes.add(h))
+                    await fetchAndCacheThumbnails(hashes, keepHashes)
+                }
+            }
+        } finally {
+            isPreloading = false
         }
     }
 
@@ -350,8 +437,9 @@
     }
 
     const applyFilter = (action: () => void) => {
-        action();
-        setPage(1);
+        invalidatePageCache()
+        action()
+        setPage(1)
     }
 
     const toggleFavorite = () => {
@@ -375,6 +463,7 @@
     }
 
     const selectOption = (option: SortOption) => {
+        invalidatePageCache()
         gallery.sortOption = option
         dropdownOpen = false
     }
@@ -418,7 +507,7 @@
         const currentFilterContent = gallery.filterContent;
         const currentSortOption = gallery.sortOption;
 
-        if (!navigationHistory.isRestoring) {
+        if (!untrack(() => navigationHistory.isRestoring)) {
             navigationHistory.push({
                 navigationUrl: '/',
                 navigationWindowType: 'gallery',
@@ -438,6 +527,7 @@
 
     $effect(() => {
         const _ = syncState.areFilesSynced
+        invalidatePageCache()
         getMediaFiles(gallery.pageNum, gallery.pageSize, gallery.sortOption, gallery.fileFilter).then(() => getTotalFilesData())
     })
 
@@ -449,7 +539,10 @@
 
     $effect(() => {
         return () => {
-            Object.values(thumbnailUrls).forEach(url => URL.revokeObjectURL(url))
+            for (const url of objectUrlCache.values()) {
+                URL.revokeObjectURL(url)
+            }
+            objectUrlCache.clear()
         }
     })
 
@@ -537,6 +630,8 @@
             unlistenThumbnail = await listen('thumbnail-generation', async (event) => {
                 if (!mounted || event.payload !== 'finish') return
                 syncState.areThumbnailsSynced = true
+                objectUrlCache.clear()
+                thumbnailUrls = {}
                 await loadThumbnails()
             })
         }

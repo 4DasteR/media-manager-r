@@ -38,11 +38,12 @@
     const isLandscape = $derived(mediaFile?.media_type !== 'audio' && mediaFile ? mediaFile.width > mediaFile.height : false)
     const srcPath = $derived(mediaFile ? convertFileSrc(mediaFile.path) : undefined)
 
-    const posterSrc = $derived(
-        mediaFile && (mediaFile.media_type === 'video' || mediaFile.media_type === 'audio')
-            ? convertFileSrc(`${settingsState.thumbnailsDir}/${mediaFile.hash}.webp`)
-            : undefined
-    )
+    const posterSrc = $derived.by(() => {
+        if (!mediaFile) return undefined
+        if ((mediaFile.media_type === 'video' || mediaFile.media_type === 'audio')) {
+            return convertFileSrc(`${settingsState.thumbnailsDir}/${mediaFile.hash}.webp`)
+        }
+    })
 
     const resolution = $derived.by(() => {
         if (!mediaFile) return undefined
@@ -268,7 +269,6 @@
     }
 
     onMount(() => {
-        console.log(window.location.pathname)
         view.setFile()
         const fileID = Number(page.params.id)
         if (!fileID) return goto('/', {replaceState: true})
@@ -311,7 +311,6 @@
         <main>
             <Sidebar/>
             <div id="data">
-                <!-- TAGS SECTION -->
                 <div id="tags" class="mediaData side">
                     <span class="header">Tags</span>
                     <div id="newTag">

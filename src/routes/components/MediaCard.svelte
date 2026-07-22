@@ -193,7 +193,7 @@
         word-wrap: break-word;
         display: block;
         width: 100%;
-        color: #000;
+        color: var(--color-mediacard-name);
         text-decoration: none;
         font-size: clamp(10px, 7cqw, 16px);
         line-height: 1.3;
@@ -211,7 +211,7 @@
         word-wrap: break-word;
         display: block;
         width: 100%;
-        color: #555;
+        color: var(--color-mediacard-path);
         text-decoration: none;
         font-size: clamp(8px, 5cqw, 12px);
         line-height: 1.3;

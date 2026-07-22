@@ -2,6 +2,7 @@ import {invoke} from "@tauri-apps/api/core"
 import type {
     ApplicationError,
     Container,
+    DynamicCollection,
     FileFilter,
     FilesCountResult,
     MediaFile,
@@ -159,6 +160,15 @@ export const addContainerToFile = (fileId: number, containerId: number): Promise
 
 export const removeContainerFromFile = (fileId: number, containerId: number): Promise<Result<null>> =>
     invokeWithResult('remove_container_from_file', {fileId, containerId})
+
+export const getCollections = (search?: string): Promise<Result<DynamicCollection[]>> =>
+    invokeWithResult('get_collections', {search: search || null})
+
+export const addCollectionOrReplace = (collectionName: string, filterQuery: string): Promise<Result<null>> =>
+    invokeWithResult('add_collection_or_replace', {collectionName, filterQuery})
+
+export const deleteCollection = (collectionName: string): Promise<Result<null>> =>
+    invokeWithResult('delete_collection', {collectionName})
 
 export const flipFileFavorited = (fileId: number, isFavorited: boolean): Promise<Result<null>> =>
     invokeWithResult('flip_file_favorited', {fileId, isFavorited})

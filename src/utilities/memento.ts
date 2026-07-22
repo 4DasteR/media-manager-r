@@ -7,13 +7,13 @@ class NavigationHistory {
     private currentIndex: number = -1
     public isRestoring: boolean = false
 
-    get current(): NavigationMemento | undefined {
+    get current(): NavigationMemento {
         return this.history[this.currentIndex]
     }
 
     push(memento: NavigationMemento) {
         if (this.isRestoring) return
-        if (this.currentIndex >= 0 && this.isEqual(this.history[this.currentIndex], memento)) return
+        if (this.currentIndex >= 0 && this.isEqual(this.current, memento)) return
 
         this.history = this.history.slice(0, this.currentIndex + 1);
         this.history.push({...memento});
@@ -48,7 +48,8 @@ class NavigationHistory {
             if (memento.firstItemIndex !== undefined) gallery.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / gallery.pageSize) + 1);
 
         } else if (memento.navigationWindowType === "tags") {
-            if (memento.firstItemIndex !== undefined) tags.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / tags.pageSize) + 1);
+          if (memento.firstItemIndex !== undefined) tags.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / tags.pageSize) + 1);
+
         } else if (memento.navigationWindowType === "containers") {
             if (memento.firstItemIndex !== undefined) containers.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / containers.pageSize) + 1);
         }

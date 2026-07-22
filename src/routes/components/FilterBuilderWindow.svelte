@@ -42,7 +42,6 @@
 
     const display = $derived(filterBuilderState.isOpened ? 'flex' : 'none')
 
-    // Parse filter text into individual parts
     const filterParts = $derived.by(() => {
         if (!intermediateFilterText.trim()) return []
         return intermediateFilterText
@@ -274,6 +273,11 @@
         }
     }
 
+    const saveFilterToDynamicCollection = () => {
+        if (saveFilterName.trim().length === 0 || intermediateFilterText.trim().length === 0) return
+
+    }
+
     onMount(() => {
         appendToFilter(gallery.filterContent)
     })
@@ -500,8 +504,7 @@
         <div class="actions">
             <div class="save-group">
                 <input type="text" bind:value={saveFilterName} placeholder="Preset name...">
-                <button class="save-btn"
-                        onclick={() => { console.log("Saved Filter:", saveFilterName, intermediateFilterText) }}>Save
+                <button class="save-btn" onclick={saveFilterToDynamicCollection}>Save
                     Filter
                 </button>
             </div>
@@ -558,13 +561,13 @@
         font-weight: bold;
         color: var(--color-data-text);
         padding: 0 .4vw;
-        font-size: 0.9em;
+        font-size: clamp(0.75rem, 0.9em, 1.2rem);
       }
 
       .empty-placeholder {
         color: var(--color-data-text);
         opacity: 0.6;
-        font-size: 0.9em;
+        font-size: clamp(0.75rem, 0.9em, 1.2rem);
         padding: .2vw 0;
       }
 
@@ -583,7 +586,7 @@
           border-radius: .25vw;
           padding: .2vw .2vw .2vw .5vw;
           font-family: monospace;
-          font-size: 0.88em;
+          font-size: clamp(0.75rem, 0.88em, 1.15rem);
           color: var(--color-primary);
           cursor: default;
           transition: border-color 0.15s, background 0.15s;
@@ -604,7 +607,7 @@
               background: transparent;
               color: var(--color-primary);
               font-family: monospace;
-              font-size: 1em;
+              font-size: clamp(0.85rem, 1em, 1.3rem);
               padding: .1vw .3vw;
               min-width: 4rem;
               width: auto;
@@ -625,7 +628,7 @@
             background: none;
             border: none;
             color: var(--color-data-text);
-            font-size: 1.15em;
+            font-size: clamp(0.95rem, 1.15em, 1.5rem);
             cursor: pointer;
             padding: 0 .25vw;
             margin-left: .25vw;
@@ -645,7 +648,7 @@
           background: none;
           border: 1px dashed var(--color-gallery-tag);
           color: var(--color-data-text);
-          font-size: 0.78em;
+          font-size: clamp(0.6rem, 0.78em, 1rem);
           padding: .2vw .5vw;
           border-radius: .25vw;
           cursor: pointer;
@@ -692,7 +695,7 @@
           margin-right: .25vw;
           border-radius: .25vw .25vw 0 0;
           cursor: pointer;
-          font-size: 0.85em;
+          font-size: clamp(0.7rem, 0.85em, 1.1rem);
           color: var(--color-data-text);
           transition: background 0.15s;
           white-space: nowrap;
@@ -772,7 +775,7 @@
           }
 
           label {
-            font-size: 0.8em;
+            font-size: clamp(0.65rem, 0.8em, 1.05rem);
             color: var(--color-data-text);
             font-weight: bold;
             white-space: nowrap;
@@ -782,9 +785,8 @@
             padding: .4vw .6vw;
             border: 1px solid var(--color-gallery-tag);
             border-radius: .2vw;
-            background: var(--color-background);
             color: var(--color-text);
-            font-size: 0.95em;
+            font-size: clamp(0.8rem, 0.95em, 1.25rem);
             outline: none;
             width: 100%;
             box-sizing: border-box;
@@ -799,7 +801,6 @@
 
     button {
       cursor: pointer;
-      font-weight: bold;
       border: none;
       border-radius: .25vw;
       transition: background 0.15s;
@@ -813,31 +814,53 @@
         margin-top: 1vw;
 
         &:hover {
-          background: var(--color-sidebar-btn-background-hover);
-          color: var(--color-primary);
-          border-color: var(--color-primary);
+          background: #fff;
         }
       }
 
       &.apply-btn {
-        background: var(--color-primary);
-        color: #fff;
         padding: .6vw 2vw;
-        font-size: 0.95em;
+        font-size: clamp(0.8rem, 0.95em, 1.25rem);
+        box-sizing: border-box;
+        border-radius: .25vw;
+        border: 2px solid var(--color-primary);
+        box-shadow: 0 0 .25vw .005vw #0002;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-evenly;
+        align-items: center;
+        flex-direction: row;
+
+        &:focus {
+          outline: 2px solid var(--color-accent);
+          outline-offset: -2px;
+        }
 
         &:hover {
-          background: var(--color-primary-hover);
+          background: #fff;
         }
       }
 
       &.save-btn {
-        background: #3b82f6;
-        color: #fff;
-        padding: .6vw 1.5vw;
-        font-size: 0.95em;
+        padding: .6vw 2vw;
+        font-size: clamp(0.8rem, 0.95em, 1.25rem);
+        box-sizing: border-box;
+        border-radius: .25vw;
+        border: 2px solid #3b82f6;
+        box-shadow: 0 0 .25vw .005vw #0002;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-evenly;
+        align-items: center;
+        flex-direction: row;
+
+        &:focus {
+          border: 2px solid #2455a2;
+          outline-offset: -2px;
+        }
 
         &:hover {
-          background: #2563eb;
+          background: #fff;
         }
       }
     }
@@ -858,7 +881,7 @@
           border-radius: .25vw;
           background: var(--color-background);
           color: var(--color-text);
-          font-size: 0.95em;
+          font-size: clamp(0.8rem, 0.95em, 1.25rem);
           outline: none;
           box-sizing: border-box;
 

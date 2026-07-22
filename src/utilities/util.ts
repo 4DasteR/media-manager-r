@@ -167,6 +167,17 @@ export function parseDateFilter(value: string): FilterDate | null {
         };
     }
 
+    const dateRangeMatch = value.match(/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/);
+    if (dateRangeMatch) {
+        const startTimestamp = new Date(`${dateRangeMatch[1]}T00:00:00Z`).getTime() / 1000;
+        const endTimestamp = new Date(`${dateRangeMatch[2]}T23:59:59Z`).getTime() / 1000;
+
+        return {
+            type: 'Range',
+            value: [Math.floor(startTimestamp), Math.floor(endTimestamp)]
+        };
+    }
+
     const beforeMatch = value.match(/^<(\d{4}-\d{2}-\d{2})$/);
     if (beforeMatch) {
         const timestamp = new Date(`${beforeMatch[1]}T00:00:00Z`).getTime() / 1000;
