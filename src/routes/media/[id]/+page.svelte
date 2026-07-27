@@ -284,7 +284,7 @@
     })
 
     $effect(() => {
-        if (deleted) goto('/', {replaceState: true})
+        if (deleted) navigationHistory.pop()
     })
 
     $effect(() => {

@@ -20,17 +20,23 @@ class NavigationHistory {
         this.currentIndex++;
     }
 
+    async pop() {
+        if (this.isRestoring) return
+        await this.undo()
+        this.history.pop()
+    }
+
     async undo() {
         if (this.currentIndex > 0) {
             this.currentIndex--;
-            await this.restore(this.history[this.currentIndex]);
+            await this.restore(this.current);
         }
     }
 
     async redo() {
         if (this.currentIndex < this.history.length - 1) {
             this.currentIndex++;
-            await this.restore(this.history[this.currentIndex]);
+            await this.restore(this.current);
         }
     }
 
@@ -48,7 +54,7 @@ class NavigationHistory {
             if (memento.firstItemIndex !== undefined) gallery.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / gallery.pageSize) + 1);
 
         } else if (memento.navigationWindowType === "tags") {
-          if (memento.firstItemIndex !== undefined) tags.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / tags.pageSize) + 1);
+            if (memento.firstItemIndex !== undefined) tags.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / tags.pageSize) + 1);
 
         } else if (memento.navigationWindowType === "containers") {
             if (memento.firstItemIndex !== undefined) containers.pageNum = Math.max(1, Math.floor(memento.firstItemIndex / containers.pageSize) + 1);
