@@ -99,6 +99,7 @@ pub fn run() {
             get_collections,
             add_collection_or_replace,
             delete_collection,
+            get_collection_by_name,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -164,6 +164,9 @@ export const removeContainerFromFile = (fileId: number, containerId: number): Pr
 export const getCollections = (search?: string): Promise<Result<DynamicCollection[]>> =>
     invokeWithResult('get_collections', {search: search || null})
 
+export const getCollectionByName = (name: string): Promise<Result<DynamicCollection | null>> =>
+  invokeWithResult('get_collection_by_name', {name})
+
 export const addCollectionOrReplace = (collectionName: string, filterQuery: string): Promise<Result<null>> =>
     invokeWithResult('add_collection_or_replace', {collectionName, filterQuery})
 

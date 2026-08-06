@@ -249,6 +249,12 @@ pub fn get_collections(
 }
 
 #[tauri::command]
+pub fn get_collection_by_name(state: tauri::State<AppState>, name: String) -> Result<Option<DynamicCollection>, ApplicationError>{
+    let conn = get_conn(&state)?;
+    CollectionService::get_by_name(&conn, &name).map_err(|e| e.into())
+}
+
+#[tauri::command]
 pub fn add_collection_or_replace(
     state: tauri::State<AppState>,
     collection_name: String,
