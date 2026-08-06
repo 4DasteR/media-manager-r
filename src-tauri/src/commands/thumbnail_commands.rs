@@ -71,7 +71,7 @@ pub async fn read_thumbnails(
         file_hashes
             .into_par_iter()
             .filter_map(|hash| {
-                let file_path = root_path.join(format!("{}.webp", &hash));
+                let file_path = root_path.join(format!("{}.webp", hash));
                 fs::read(&file_path).ok().map(|bytes| (hash, bytes))
             })
             .collect()
