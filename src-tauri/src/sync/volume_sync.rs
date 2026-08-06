@@ -94,8 +94,8 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     let mut changes = AHashMap::new();
 
     for disk in disks.list() {
-        let mount_point = disk.mount_point().to_string_lossy().to_string();
-        let label = disk.name().to_string_lossy().to_string();
+        let mount_point = disk.mount_point().to_string_lossy().into_owned();
+        let label = disk.name().to_string_lossy().into_owned();
         let storage_type = classify_storage(disk);
         let uuid = get_real_volume_uuid(disk)
             .unwrap_or_else(|| format!("fallback-{}-{}", label, disk.total_space()));
