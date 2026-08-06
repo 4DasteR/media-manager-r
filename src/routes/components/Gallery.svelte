@@ -20,6 +20,7 @@
     import {syncState} from "../../stores/sync.svelte";
     import FilterBuilderWindow from "./FilterBuilderWindow.svelte";
     import {navigationHistory} from "../../utilities/memento";
+    import {createFileFilterBuilder} from "../../utilities/fileFilterBuilder";
 
     //Logic
     let mediaFileDataArr: MediaFile[] | undefined = $state()
@@ -502,7 +503,7 @@
     })
 
     $effect(() => {
-        const currentFileFilter = JSON.stringify(gallery.fileFilter);
+        const currentFileFilter = createFileFilterBuilder(gallery.fileFilter).build();
         const currentItemIndex = (gallery.pageNum - 1) * gallery.pageSize;
         const currentFilterContent = gallery.filterContent;
         const currentSortOption = gallery.sortOption;
@@ -513,7 +514,7 @@
                 navigationWindowType: 'gallery',
                 firstItemIndex: currentItemIndex,
                 filterContent: currentFilterContent,
-                fileFilter: JSON.parse(currentFileFilter),
+                fileFilter: currentFileFilter,
                 sortOption: currentSortOption
             });
         }
