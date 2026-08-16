@@ -21,6 +21,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// Type representing all possible error variations in `thumbnail_gen` module.
 #[derive(thiserror::Error, Debug)]
 pub enum ThumbnailError {
     #[error(transparent)]
@@ -54,6 +55,7 @@ impl From<String> for ThumbnailError {
     }
 }
 
+/// Representation of resizer and its destination buffer.
 struct ResizeContext {
     resizer: Resizer,
     dst_buffer: Vec<u8>,
@@ -69,9 +71,11 @@ impl ResizeContext {
 }
 
 thread_local! {
+    /// Reusable resizing context with the destination buffer.
     static RESIZE_CTX: RefCell<ResizeContext> = RefCell::new(ResizeContext::new());
 }
 
+/// Reusable resize algorithm options.
 static RESIZE_ALG: std::sync::LazyLock<ResizeOptions> = std::sync::LazyLock::new(|| {
     ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
 });
@@ -81,10 +85,12 @@ const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
 
+/// Resolve absolute path of the thumbnail file.
 fn get_output_path(hash: &str, output_dir: &str) -> PathBuf {
     Path::new(output_dir).join(format!("{hash}.webp"))
 }
 
+/// Check for the existence of the given path, if it doesn't exist returns `Err`.
 fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -92,6 +98,16 @@ fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
     Ok(())
 }
 
+/// Directly encodes and saves thumbnail of the image file.
+///
+/// # Arguments
+/// * `img` - reference to the dynamic image.
+/// * `hash` - computed content hash of the image file.
+/// * `output_dir` - output directory for new thumbnail file.
+///
+/// # Errors
+/// If thumbnail cannot be created, returns `Err`.
+///
 fn encode_and_save_direct(
     img: &DynamicImage,
     hash: &str,
@@ -118,6 +134,21 @@ fn encode_and_save_direct(
     Ok(())
 }
 
+/// Generates thumbnail file for the given multimedia file preserving aspect ratio.
+///
+/// If file doesn't exceed thumbnail size it is directly encoded into thumbnail.
+///
+/// # Arguments
+/// * `img` - dynamic image.
+/// * `hash` - computed content hash of the image file.
+/// * `output_dir` - output directory for new thumbnail file.
+///
+/// # Errors
+/// If thumbnail cannot be created, returns `Err`.
+///
+/// # Panics
+/// Panics if binary data cannot be obtained from source image.
+///
 fn process_and_save_thumbnail(
     img: DynamicImage,
     hash: &str,
@@ -130,15 +161,19 @@ fn process_and_save_thumbnail(
         return Err("Source image has zero dimensions".into());
     }
 
+    // Encode directly if image is lower or equal thumbnail resolution
     if src_width <= MAX_WIDTH && src_height <= MAX_HEIGHT {
         return encode_and_save_direct(&img, hash, output_dir);
     }
 
+    // Calculate aspect ratio factor
     let ratio = (MAX_WIDTH as f64 / src_width as f64).min(MAX_HEIGHT as f64 / src_height as f64);
 
+    // Calculate new width and height preserving aspect ratio
     let new_width = ((src_width as f64 * ratio).round() as u32).max(1);
     let new_height = ((src_height as f64 * ratio).round() as u32).max(1);
 
+    // Obtain RGB or RGBA image from source image
     let is_rgb = img.color() == ColorType::Rgb8;
     let (mut src_rgb, mut src_rgba) = if is_rgb {
         (Some(img.into_rgb8()), None)
@@ -146,6 +181,7 @@ fn process_and_save_thumbnail(
         (None, Some(img.into_rgba8()))
     };
 
+    // Closure used for image resizing logic
     let mut resize = |resizer: &mut Resizer,
                       dst_buffer: &mut Vec<u8>|
      -> Result<webp::WebPMemory, ThumbnailError> {
@@ -157,9 +193,11 @@ fn process_and_save_thumbnail(
 
         let src_image = Image::from_slice_u8(src_width, src_height, src_slice, pixel_type)?;
 
+        // Allocation of the destination buffer for the thumbnail
         dst_buffer.resize((new_width * new_height * channels) as usize, 0);
         let mut dst_image = Image::from_slice_u8(new_width, new_height, dst_buffer, pixel_type)?;
 
+        // Resizing original image into the destination buffer
         resizer.resize(&src_image, &mut dst_image, &*RESIZE_ALG)?;
 
         Ok(if is_rgb {
@@ -170,11 +208,13 @@ fn process_and_save_thumbnail(
         .encode(DEFAULT_QUALITY))
     };
 
+    // Thumbnail generation
     let webp_data = RESIZE_CTX.with(|ctx_cell| match ctx_cell.try_borrow_mut() {
         Ok(mut guard) => {
             let ctx = &mut *guard;
             resize(&mut ctx.resizer, &mut ctx.dst_buffer)
         }
+        // If context cannot be borrowed create new one
         Err(_) => {
             let mut ctx = ResizeContext::new();
             resize(&mut ctx.resizer, &mut ctx.dst_buffer)
@@ -196,6 +236,7 @@ fn read_image_orientation(path: &str) -> ImageResult<Orientation> {
         .unwrap_or(Ok(Orientation::NoTransforms))
 }
 
+/// Extracts embedded cover image from the given path to the file.
 fn extract_embedded_cover(input_path: &str) -> Result<DynamicImage, ThumbnailError> {
     let tagged_file = Probe::open(input_path)?.read()?;
 
@@ -214,7 +255,7 @@ fn extract_embedded_cover(input_path: &str) -> Result<DynamicImage, ThumbnailErr
     Ok(img)
 }
 
-pub fn generate_thumbnail_from_image(
+fn generate_thumbnail_from_image(
     input_path: &str,
     hash: &str,
     thumbnail_dir: &str,
@@ -228,7 +269,7 @@ pub fn generate_thumbnail_from_image(
     process_and_save_thumbnail(img, hash, thumbnail_dir)
 }
 
-pub fn generate_thumbnail_from_video(
+fn generate_thumbnail_from_video(
     input_path: &str,
     hash: &str,
     thumbnail_dir: &str,
@@ -251,7 +292,7 @@ pub fn generate_thumbnail_from_video(
                 "-vframes",
                 "1",
                 "-vf",
-                "scale='min(600,iw)':min'(450,ih)':force_original_aspect_ratio=decrease",
+                format!("scale='min({MAX_WIDTH},iw)':min'({MAX_HEIGHT},ih)':force_original_aspect_ratio=decrease").as_str(),
                 "-f",
                 "image2pipe",
                 "-c:v",
@@ -275,7 +316,7 @@ pub fn generate_thumbnail_from_video(
     Err("Failed to extract frame from video".into())
 }
 
-pub fn generate_thumbnail_from_audio(
+fn generate_thumbnail_from_audio(
     input_path: &str,
     hash: &str,
     thumbnail_dir: &str,
@@ -286,7 +327,7 @@ pub fn generate_thumbnail_from_audio(
 
 pub fn generate_thumbnail(
     input_path: &str,
-    media_type: &MediaType,
+    media_type: MediaType,
     hash: &str,
     thumbnail_dir: &str,
 ) -> Result<(), ThumbnailError> {

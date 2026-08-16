@@ -7,6 +7,7 @@ use std::str::FromStr;
 use strum::{AsRefStr, EnumString};
 use sysinfo::{Disk, Disks};
 
+/// Type representing all types of the storage in the system.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
@@ -30,12 +31,22 @@ impl ToSql for StorageType {
     }
 }
 
+/// Cache of all available volumes within the system with tracked mounting point changes.
 pub struct VolumeCache {
     volumes: Vec<(i64, String)>,
     changes: AHashMap<String, String>,
 }
 
 impl VolumeCache {
+    /// Constructor function for `VolumeCache`.
+    ///
+    /// # Arguments
+    /// * `conn` - reference to the sqlite connection.
+    /// * `changes` - `AHashMap` where key is the old mounting point and value is new mounting point.
+    ///
+    /// # Errors
+    /// If database operations fail, returns `Err`.
+    ///
     fn new(conn: &Connection, changes: AHashMap<String, String>) -> Result<Self, rusqlite::Error> {
         let mut stmt = conn.prepare(
             "SELECT id, mount_point FROM volumes
@@ -44,18 +55,26 @@ impl VolumeCache {
         )?;
 
         let volumes = stmt
-            .query_map([], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            })?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .filter_map(Result::ok)
             .collect();
 
         Ok(Self { volumes, changes })
     }
 
-    pub fn resolve_path(&self, abs_path: &str) -> Option<(i64, String)> {
+    /// Resolves absolute path to the file into a tuple of
+    /// database volume id for corresponding mounting point from the absolute file
+    /// and remaining relative path.
+    ///
+    /// # Arguments
+    /// * `path` - absolute path to the file.
+    ///
+    /// # Returns
+    /// `Some((volume id, relative path))` if path can be resolved, otherwise `None`.
+    ///
+    pub fn resolve_path(&self, path: &str) -> Option<(i64, String)> {
         for (id, mount_point) in &self.volumes {
-            if let Some(suffix) = abs_path.strip_prefix(mount_point) {
+            if let Some(suffix) = path.strip_prefix(mount_point) {
                 let rel_path = suffix.trim_start_matches(['/', '\\']).to_string();
                 return Some((*id, rel_path));
             }
@@ -63,20 +82,42 @@ impl VolumeCache {
         None
     }
 
-    pub fn replace_abs_path_mounting_point(&self, abs_path: &str) -> String {
+    /// Replaces mounting point within absolute path based on the changes stored in `VolumeCache`.
+    ///
+    /// # Arguments
+    /// * `path` - absolute path to the file.
+    ///
+    /// # Returns
+    /// Returns new absolute path to the file.
+    ///
+    pub fn replace_abs_path_mounting_point(&self, path: &str) -> String {
         for (old_mount, new_mount) in &self.changes {
-            if let Some(suffix) = abs_path.strip_prefix(old_mount) {
+            if let Some(suffix) = path.strip_prefix(old_mount) {
                 return format!("{}{}", new_mount, suffix);
             }
         }
-        abs_path.to_string()
+        path.to_string()
     }
 
+    /// Returns true if any mounting point changed, otherwise false.
     pub fn any_changes(&self) -> bool {
         !self.changes.is_empty()
     }
 }
 
+/// Synchronizes system volumes with the database.
+///
+/// Creates or updates volumes' UUID, label, mounting point, system storage type and current availability.
+///
+/// # Arguments
+/// * `conn` - reference to the sqlite connection.
+///
+/// # Returns
+/// Returns a cache of all available volumes, with tracked mounting point changes.
+///
+/// # Errors
+/// If database operations fail, returns `Err`.
+///
 pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError> {
     let disks = Disks::new_with_refreshed_list();
 
@@ -97,7 +138,7 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
         let mount_point = disk.mount_point().to_string_lossy().into_owned();
         let label = disk.name().to_string_lossy().into_owned();
         let storage_type = classify_storage(disk);
-        let uuid = get_real_volume_uuid(disk)
+        let uuid = get_volume_uuid(disk)
             .unwrap_or_else(|| format!("fallback-{}-{}", label, disk.total_space()));
 
         if let Some(old_mount) = old_mounts.get(&uuid) {
@@ -123,7 +164,21 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     Ok(cache)
 }
 
-pub fn get_volume_id_for_path_db(conn: &Connection, path_str: &str) -> Result<i64, DataSyncError> {
+/// Returns id of the volume in the database for given path.
+///
+/// Operates only on available volumes.
+///
+/// # Arguments
+/// * `conn` - reference to the sqlite connection.
+/// * `path` - absolute path to the file.
+///
+/// # Returns
+/// Returns id of the volume in the database.
+///
+/// # Errors
+/// If matching volume cannot be found in the database, returns `Err`.
+///
+pub fn get_volume_id_for_path_db(conn: &Connection, path: &str) -> Result<i64, DataSyncError> {
     let mut stmt = conn.prepare(
         "SELECT id FROM volumes
          WHERE ?1 LIKE mount_point || '%'
@@ -133,10 +188,8 @@ pub fn get_volume_id_for_path_db(conn: &Connection, path_str: &str) -> Result<i6
     )?;
 
     let volume_id: i64 = stmt
-        .query_row(params![path_str], |row| row.get(0))
-        .map_err(|_| {
-            DataSyncError::Other(format!("No volume found in DB for path: {}", path_str))
-        })?;
+        .query_row(params![path], |row| row.get(0))
+        .map_err(|_| DataSyncError::Other(format!("No volume found in DB for path: {}", path)))?;
 
     Ok(volume_id)
 }
@@ -197,7 +250,7 @@ pub fn classify_storage(disk: &Disk) -> StorageType {
 }
 
 #[cfg(target_os = "windows")]
-pub fn get_real_volume_uuid(disk: &Disk) -> Option<String> {
+fn get_volume_uuid(disk: &Disk) -> Option<String> {
     use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 
     let mount_path = disk.mount_point().to_string_lossy();
@@ -232,7 +285,7 @@ pub fn get_real_volume_uuid(disk: &Disk) -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn get_real_volume_uuid(disk: &Disk) -> Option<String> {
+fn get_volume_uuid(disk: &Disk) -> Option<String> {
     use std::fs;
 
     let mount_point = disk.mount_point();
@@ -269,7 +322,7 @@ pub fn get_real_volume_uuid(disk: &Disk) -> Option<String> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn get_real_volume_uuid(disk: &Disk) -> Option<String> {
+fn get_volume_uuid(disk: &Disk) -> Option<String> {
     use libc::{attrlist, getattrlist, ATTR_BIT_MAP_COUNT, ATTR_VOL_INFO, ATTR_VOL_UUID};
     use std::ffi::CString;
     use std::mem::{size_of, zeroed};

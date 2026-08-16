@@ -1,12 +1,11 @@
-use crate::service::{
-    collect_paged_search, collect_query, fetch_count, SearchClause,
-};
+use crate::service::{collect_paged_search, collect_query, fetch_count, SearchClause};
 use rusqlite::{params, Connection, Row, ToSql};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
 use std::{fs, io};
 
+/// Type representing all possible error variations in `sevice::tag_service` module.
 #[derive(thiserror::Error, Debug)]
 pub enum TagError {
     #[error(transparent)]
@@ -16,12 +15,14 @@ pub enum TagError {
     Io(#[from] io::Error),
 }
 
-#[derive(Debug, Serialize)]
+/// Representation of the tag in the database.
+#[derive(Serialize)]
 pub struct Tag {
     pub tag_id: u64,
     pub name: String,
 }
 
+/// Groups all business logic related to tags.
 pub struct TagService;
 
 impl TagService {

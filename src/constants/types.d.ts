@@ -21,17 +21,17 @@ export interface MediaFileExtendedRaw extends MediaFileRaw {
     containers: string[]
 }
 
-export interface Tag {
+export type Tag = {
     tag_id: number
     name: string
 }
 
-export interface Container {
+export type Container = {
     container_id: number
     name: string
 }
 
-export interface DynamicCollection {
+export type DynamicCollection = {
     collection_id: number
     name: string
     filter_query: string
@@ -81,7 +81,7 @@ export type SortOption = "Newest" | "Oldest" | "Largest" | "Smallest" | "Name"
 
 export type Theme = "light" | "dark" | "warm"
 
-export interface Settings {
+export type Settings = {
     directories: string[]
     theme: Theme
     thumbnails_dir?: string
@@ -89,7 +89,7 @@ export interface Settings {
 
 export type Error = "DataSync" | "State" | "Thumbnail" | "Config" | "Tag" | "IO" | "Poison" | "Tauri" | "Other"
 
-export interface ApplicationError {
+export type ApplicationError = {
     error_type: Error
     message: string
     source?: string
@@ -99,14 +99,14 @@ export type Result<T, E = ApplicationError> =
     | { success: true; data: T }
     | { success: false; error: E }
 
-export interface Resolution {
+export type Resolution = {
     width: number
     height: number
     name: string
     aliases?: string[]
 }
 
-export interface GalleryState {
+export type GalleryState = {
     pageNum: number
     pageSize: number
     columns: number
@@ -121,12 +121,12 @@ export type FilesCountResult = [number, boolean]
 
 export type PopupMode = 'RenameFile' | 'MoveFile' | 'DeleteFile' | null
 
-export interface Popup {
+export type Popup = {
     mode: PopupMode,
     visible: boolean
 }
 
-export interface FileFilter {
+export type FileFilter = {
     image: boolean
     video: boolean
     audio: boolean
@@ -175,17 +175,17 @@ export type FilterResolution =
     | { type: 'HeightLessEq', value: number }
     | { type: 'AspectRatio', value: [number, number] };      // [ratio, percent]
 
-export interface TagsState {
+export type TagsState = {
     pageNum: number
     pageSize: number
 }
 
-export interface ContainersState {
+export type ContainersState = {
     pageNum: number
     pageSize: number
 }
 
-export interface NavigationMemento {
+export type NavigationMemento = {
     navigationUrl: string
     navigationWindowType: "gallery" | "tags" | "containers" | "file"
     firstItemIndex?: number //gallery
@@ -193,4 +193,10 @@ export interface NavigationMemento {
     fileFilter?: FileFilter //gallery
     sortOption?: SortOption //gallery
     activeSearch?: string //tags/containers
+}
+
+export type FilePath = {
+    name: string
+    directory: string
+    extension: string
 }

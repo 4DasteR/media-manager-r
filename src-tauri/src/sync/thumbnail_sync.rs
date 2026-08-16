@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 use tauri::{Emitter, Manager};
 
+/// Thread pool for thumbnail operations.
 static THUMBNAIL_POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
     rayon::ThreadPoolBuilder::new()
         .num_threads(get_cpus())
@@ -18,6 +19,19 @@ static THUMBNAIL_POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
         .expect("Failed to create thumbnail thread pool")
 });
 
+/// Synchronizes all thumbnails in the given directory with their corresponding files in the database.
+///
+/// # Arguments
+/// * `app_handle` - reference to the application handle.
+/// * `thumbnails_dir` - absolute path to the thumbnails directory.
+///
+/// # Errors
+/// Returns `Err` if:
+/// * Database connection cannot be established.
+/// * Files' paths, hashes, and types cannot be obtained from the database.
+/// * Thumbnails' paths cannot be obtained from the given directory.
+/// * Thumbnail generation fails.
+///
 pub async fn sync(
     app_handle: &tauri::AppHandle,
     thumbnails_dir: &str,
@@ -25,6 +39,8 @@ pub async fn sync(
     let state: tauri::State<AppState> = app_handle.state();
     let thumbnails_dir_for_scan = thumbnails_dir.to_string();
 
+    // Loading file data from the database
+    // Loading paths of existing thumbnails in given directory.
     let (db_data, existing_thumbnails) = tokio::try_join!(
         async {
             let pool = state.pool.clone();
@@ -55,6 +71,7 @@ pub async fn sync(
         .cloned()
         .collect();
 
+    // Deletes thumbnails for files that are no longer in the database
     if !to_delete.is_empty() {
         let thumbnail_dir_clone = thumbnails_dir.to_string();
         let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -63,6 +80,7 @@ pub async fn sync(
         .await;
     }
 
+    // Creates vector of the hashes to be used as new thumbnail generation tasks
     let mut tasks: Vec<_> = db_data
         .into_iter()
         .filter(|(_, hash, _)| !existing_thumbnails.contains(hash))
@@ -72,6 +90,8 @@ pub async fn sync(
         return Ok(());
     }
 
+    // Optimize new thumbnail generation tasks
+    // by organizing tasks by their type and directories for more efficient reads
     tasks.sort_unstable_by(|(path_a, _, type_a), (path_b, _, type_b)| {
         type_a.cmp(type_b).then_with(|| {
             let dir_a = Path::new(path_a).parent();
@@ -83,13 +103,14 @@ pub async fn sync(
     let app_handle_clone = app_handle.clone();
     let thumbnails_dir_clone = thumbnails_dir.to_string();
 
+    // Thumbnail generation
     tauri::async_runtime::spawn_blocking(move || {
         let _ = app_handle_clone.emit("thumbnail-generation", "start");
         let start_time = std::time::Instant::now();
 
         THUMBNAIL_POOL.install(|| {
             tasks.into_par_iter().for_each(|(path, hash, media)| {
-                let _ = generate_thumbnail(&path, &media, &hash, &thumbnails_dir_clone);
+                let _ = generate_thumbnail(&path, media, &hash, &thumbnails_dir_clone);
             });
         });
 

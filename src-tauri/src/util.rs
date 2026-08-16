@@ -29,6 +29,13 @@ pub fn get_cpus() -> usize {
     (num_cpus::get_physical() * 3 / 5).max(1)
 }
 
+/// Helper function for synchronizing database with filesystem.
+/// Emits sync events via IPC channel to the frontend.
+///
+/// # Events
+/// * `sync-started` - synchronization process has started.
+/// * `sync-completed` - synchronization process has ended, with boolean payload.
+///
 pub fn sync_app_data(app_handle: &tauri::AppHandle, conn: &mut Connection, dirs: &[String]) {
     let _ = &app_handle.emit("sync-started", ());
     match data_sync::sync_database_with_filesystem(app_handle, conn, dirs) {

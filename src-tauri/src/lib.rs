@@ -53,7 +53,7 @@ pub fn run() {
                     .lock()
                     .expect("Failed to lock file watcher");
 
-                if let Err(e) = file_watcher.start(directories, app_handle) {
+                if let Err(e) = file_watcher.start(app_handle, directories) {
                     eprintln!("Failed to start file watcher: {}", e);
                 }
             }

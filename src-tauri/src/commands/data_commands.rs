@@ -19,6 +19,8 @@ use tauri::{Emitter, Manager};
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_IPC_FILE_SIZE: u64 = 2 * 1024 * 1024;
 
+// ============================ Helper functions ===========================
+
 fn get_conn(
     state: &tauri::State<AppState>,
 ) -> Result<PooledConnection<SqliteConnectionManager>, ApplicationError> {
@@ -33,6 +35,8 @@ fn get_conn_or_default(
 ) -> Option<PooledConnection<SqliteConnectionManager>> {
     state.pool.get().ok()
 }
+
+// ============================= File commands =============================
 
 #[tauri::command]
 pub fn get_page(
@@ -79,6 +83,60 @@ pub async fn read_image_file(path: String) -> Result<Vec<u8>, ApplicationError> 
     .await
     .map_err(ApplicationError::from)?
 }
+
+#[tauri::command]
+pub async fn move_file(
+    app_handle: tauri::AppHandle,
+    old_path: String,
+    new_path: String,
+) -> Result<(), ApplicationError> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), ApplicationError> {
+        let state = app_handle.state::<AppState>();
+        FileService::rename_or_move_file(&old_path, &new_path)?;
+
+        let conn = get_conn(&state)?;
+        FileService::update_path(&conn, &old_path, &new_path).map_err(ApplicationError::from)
+    })
+    .await
+    .map_err(ApplicationError::from)?
+}
+
+#[tauri::command]
+pub async fn delete_file(
+    app_handle: tauri::AppHandle,
+    path: String,
+) -> Result<(), ApplicationError> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), ApplicationError> {
+        let state = app_handle.state::<AppState>();
+        fs::remove_file(&path)?;
+
+        let conn = get_conn(&state)?;
+        FileService::delete(&conn, &path).map_err(ApplicationError::from)
+    })
+    .await
+    .map_err(ApplicationError::from)?
+}
+
+#[tauri::command]
+pub fn flip_file_favorited(
+    state: tauri::State<AppState>,
+    file_id: u64,
+    is_favorited: bool,
+) -> Result<(), ApplicationError> {
+    let conn = get_conn(&state)?;
+    FileService::update_favorite(&conn, file_id, is_favorited).map_err(ApplicationError::from)
+}
+
+#[tauri::command]
+pub fn get_additional_data(
+    state: tauri::State<AppState>,
+    file_filter: FileFilter,
+) -> Result<(u64, bool), ApplicationError> {
+    let conn = get_conn(&state)?;
+    FileService::get_files_total_count(&conn, file_filter).map_err(ApplicationError::from)
+}
+
+// ============================== Tag commands ==============================
 
 #[tauri::command]
 pub fn get_tags_like(state: tauri::State<AppState>, like: String, limit: Option<u64>) -> Vec<Tag> {
@@ -164,6 +222,8 @@ pub fn remove_tag_from_file(
     TagService::remove_from_file(&conn, file_id, tag_id).map_err(ApplicationError::from)
 }
 
+// =========================== Container commands ===========================
+
 #[tauri::command]
 pub fn get_containers_like(
     state: tauri::State<AppState>,
@@ -239,6 +299,8 @@ pub fn remove_container_from_file(
     ContainerService::remove_from_file(&conn, file_id, container_id).map_err(ApplicationError::from)
 }
 
+// ====================== Dynamic collection commands ======================
+
 #[tauri::command]
 pub fn get_collections(
     state: tauri::State<AppState>,
@@ -249,7 +311,10 @@ pub fn get_collections(
 }
 
 #[tauri::command]
-pub fn get_collection_by_name(state: tauri::State<AppState>, name: String) -> Result<Option<DynamicCollection>, ApplicationError>{
+pub fn get_collection_by_name(
+    state: tauri::State<AppState>,
+    name: String,
+) -> Result<Option<DynamicCollection>, ApplicationError> {
     let conn = get_conn(&state)?;
     CollectionService::get_by_name(&conn, &name).map_err(|e| e.into())
 }
@@ -273,58 +338,8 @@ pub fn delete_collection(
     CollectionService::delete(&conn, collection_name).map_err(ApplicationError::from)
 }
 
-#[tauri::command]
-pub async fn move_file(
-    app_handle: tauri::AppHandle,
-    old_path: String,
-    new_path: String,
-) -> Result<(), ApplicationError> {
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), ApplicationError> {
-        let state = app_handle.state::<AppState>();
-        FileService::rename_or_move_file(&old_path, &new_path)?;
-
-        let conn = get_conn(&state)?;
-        FileService::update_path(&conn, &old_path, &new_path).map_err(ApplicationError::from)
-    })
-    .await
-    .map_err(ApplicationError::from)?
-}
-
-#[tauri::command]
-pub async fn delete_file(
-    app_handle: tauri::AppHandle,
-    path: String,
-) -> Result<(), ApplicationError> {
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), ApplicationError> {
-        let state = app_handle.state::<AppState>();
-        fs::remove_file(&path)?;
-
-        let conn = get_conn(&state)?;
-        FileService::delete(&conn, &path).map_err(ApplicationError::from)
-    })
-    .await
-    .map_err(ApplicationError::from)?
-}
-
-#[tauri::command]
-pub fn flip_file_favorited(
-    state: tauri::State<AppState>,
-    file_id: u64,
-    is_favorited: bool,
-) -> Result<(), ApplicationError> {
-    let conn = get_conn(&state)?;
-    FileService::update_favorite(&conn, file_id, is_favorited).map_err(ApplicationError::from)
-}
-
-#[tauri::command]
-pub fn get_additional_data(
-    state: tauri::State<AppState>,
-    file_filter: FileFilter,
-) -> Result<(u64, bool), ApplicationError> {
-    let conn = get_conn(&state)?;
-    FileService::get_files_total_count(&conn, file_filter).map_err(ApplicationError::from)
-}
-
+// ======================== Synchronization command ========================
+//
 #[tauri::command]
 pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> {
     if DATA_SYNC_FLAG

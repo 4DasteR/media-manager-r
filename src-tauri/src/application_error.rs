@@ -3,6 +3,7 @@ use std::error::Error;
 use std::io;
 use std::sync::PoisonError;
 
+/// Type representing all possible error variations in the application scope.
 #[derive(thiserror::Error, Debug)]
 pub enum ApplicationError {
     #[error(transparent)]
@@ -123,6 +124,7 @@ impl From<&str> for ApplicationError {
     }
 }
 
+/// Serialized `ApplicationError` data format sent over IPC.
 #[derive(Serialize)]
 struct ErrorResponse {
     error_type: String,
@@ -137,67 +139,67 @@ impl serde::Serialize for ApplicationError {
         S: Serializer,
     {
         let error_response = match self {
-            ApplicationError::DataSync(e) => ErrorResponse {
+            Self::DataSync(e) => ErrorResponse {
                 error_type: "DataSync".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Thumbnail(e) => ErrorResponse {
+            Self::Thumbnail(e) => ErrorResponse {
                 error_type: "Thumbnail".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Config(e) => ErrorResponse {
+            Self::Config(e) => ErrorResponse {
                 error_type: "Config".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Tag(e) => ErrorResponse {
+            Self::Tag(e) => ErrorResponse {
                 error_type: "Tag".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Container(e) => ErrorResponse {
+            Self::Container(e) => ErrorResponse {
                 error_type: "Container".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Collection(e) => ErrorResponse {
+            Self::Collection(e) => ErrorResponse {
                 error_type: "Dynamic Collection".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Query(e) => ErrorResponse {
+            Self::Query(e) => ErrorResponse {
                 error_type: "Query".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Io(e) => ErrorResponse {
+            Self::Io(e) => ErrorResponse {
                 error_type: "IO".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Poison(msg) => ErrorResponse {
+            Self::Poison(msg) => ErrorResponse {
                 error_type: "Poison".to_string(),
                 message: msg.clone(),
                 source: None,
             },
-            ApplicationError::Tauri(e) => ErrorResponse {
+            Self::Tauri(e) => ErrorResponse {
                 error_type: "Tauri".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::TokioJoin(e) => ErrorResponse {
+            Self::TokioJoin(e) => ErrorResponse {
                 error_type: "Tokio Join".to_string(),
                 message: e.to_string(),
                 source: None,
             },
-            ApplicationError::SerdeJson(e) => ErrorResponse {
+            Self::SerdeJson(e) => ErrorResponse {
                 error_type: "SerdeJson".to_string(),
                 message: e.to_string(),
                 source: e.source().map(|s| s.to_string()),
             },
-            ApplicationError::Other(msg) => ErrorResponse {
+            Self::Other(msg) => ErrorResponse {
                 error_type: "Other".to_string(),
                 message: msg.clone(),
                 source: None,

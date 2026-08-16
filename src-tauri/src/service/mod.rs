@@ -1,10 +1,25 @@
+pub mod collection_service;
 pub mod container_service;
 pub mod file_service;
 pub mod tag_service;
-pub mod collection_service;
 
 use rusqlite::{params, Connection, Row};
 
+/// Generic helper function used to query database with row mapping function
+/// that collects into vector.
+///
+/// # Arguments
+/// * `conn` - reference to the sqlite connection.
+/// * `query` - query to the database.
+/// * `params` - parameters for the query.
+/// * `map_fn` - function used to map acquired row data for the output.
+///
+/// # Returns
+/// Returns vector of querried data mapped by given function.
+///
+/// # Errors
+/// If database operation or mapping fails, returns `Err`.
+///
 pub(in crate::service) fn collect_query<T, P, F>(
     conn: &Connection,
     query: &str,
@@ -22,10 +37,12 @@ where
     Ok(rows)
 }
 
+/// Helper function for creating string of placeholder values for database query.
 pub(in crate::service) fn placeholders(n: usize) -> String {
     vec!["?"; n].join(", ")
 }
 
+/// Reusable struct representing path search clause for the query.
 pub(in crate::service) struct SearchClause<'a>(pub Option<&'a str>);
 
 impl<'a> SearchClause<'a> {
@@ -42,7 +59,8 @@ impl<'a> SearchClause<'a> {
     }
 }
 
-pub(in crate::service) fn map_row_to_string_number(row: &Row) -> rusqlite::Result<(String, u64)> {
+/// Maps row to the tuple where first element is text and second element is an integer.
+fn map_row_to_string_number(row: &Row) -> rusqlite::Result<(String, u64)> {
     Ok((row.get(0)?, row.get(1)?))
 }
 

@@ -26,6 +26,7 @@ use std::{fs, io};
 use strum::{AsRefStr, EnumString};
 use tauri::Manager;
 
+/// Type representing multimedia variation.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
@@ -49,10 +50,11 @@ impl ToSql for MediaType {
     }
 }
 
+/// Representation of the file with relevant metadata.
 #[derive(Serialize)]
 pub struct FileMetadata {
     pub volume_id: i64,
-    pub path: String, // Relative path inside the volume
+    pub path: String, // Relative inside the volume, absolute when sent via IPC
     pub hash: String,
     pub media_type: MediaType,
     pub mime_type: String,
@@ -65,6 +67,7 @@ pub struct FileMetadata {
     pub modified_at: u64,
 }
 
+/// Extension of `FileMetadata` with database id and tags vector.
 #[derive(Serialize)]
 pub struct FileMetadataWithTags {
     pub file_id: u64,
@@ -73,6 +76,7 @@ pub struct FileMetadataWithTags {
     pub tags: Vec<String>,
 }
 
+/// Extension of `FileMetadataWithTags` with favorite flag and containers vector.
 #[derive(Serialize)]
 pub struct FileMetadataExtended {
     #[serde(flatten)]
@@ -81,12 +85,14 @@ pub struct FileMetadataExtended {
     pub containers: Vec<String>,
 }
 
+/// Snippet of the file in the database.
 struct DbFilePiece {
     id: i64,
     modified_at: u64,
     size: u64,
 }
 
+/// File metadata after scanning process with id of corresponding volume in the database.
 struct ScannedFile {
     absolute_path: String,
     volume_id: i64,
@@ -98,6 +104,7 @@ struct ScannedFile {
     modified_at: u64,
 }
 
+/// Representation of Xxh3 hasher and its buffer.
 struct HashContext {
     hasher: xxhash_rust::xxh3::Xxh3,
     buffer: Vec<u8>,
@@ -113,9 +120,11 @@ impl HashContext {
 }
 
 thread_local! {
+    /// Reusable hashing context with the buffer.
     static HASH_CTX: RefCell<HashContext> = RefCell::new(HashContext::new());
 }
 
+/// Thread pool for data operations.
 static DATA_POOL: LazyLock<Arc<rayon::ThreadPool>> = LazyLock::new(|| {
     Arc::new(
         rayon::ThreadPoolBuilder::new()
@@ -129,6 +138,17 @@ const DB_PATH: &str = "data/data.db";
 const HASH_HEAD_SIZE: u64 = 1024 * 1024;
 const HASH_TAIL_SIZE: u64 = 64 * 1024;
 
+/// Initializes database connection pool.
+///
+/// # Arguments
+/// * `max_size` - maximum number of concurrent connections within the pool.
+///
+/// # Returns
+/// Returns database pool with configured connection settings.
+///
+/// # Errors
+/// If database file cannot be created or the schema generation fails returns `Err`.
+///
 pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, DataSyncError> {
     if let Some(parent) = Path::new(DB_PATH).parent() {
         if !parent.as_os_str().is_empty() {
@@ -283,6 +303,17 @@ pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, Da
     Ok(pool)
 }
 
+/// Loads parts of file metadata from the database.
+///
+/// # Arguments
+/// * `conn` - reference to the sqlite connection.
+///
+/// # Returns
+/// Returns `AHashMap` where key is a tuple of volume id and relative path with value being part of the corresponding file piece.
+///
+/// # Errors
+/// If map value cannot be created, returns `Err`.
+///
 fn load_metadata_from_db(
     conn: &Connection,
 ) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
@@ -310,6 +341,20 @@ fn load_metadata_from_db(
     Ok(db_files)
 }
 
+/// Synchronizes filesystem with the database.
+///
+/// # Arguments
+/// * `app_handle` - reference to the application handle.
+/// * `conn` - reference to the sqlite connection.
+/// * `dirs` - iterable of directories to synchronize.
+///
+/// # Errors
+/// Returns `Err` if:
+/// * Volume synchronization fails.
+/// * Settings cannot be updated to reflect volume changes.
+/// * Filewatcher cannot be restarted after settings update.
+/// * Database operations fail.
+///
 pub fn sync_database_with_filesystem(
     app_handle: &tauri::AppHandle,
     conn: &mut Connection,
@@ -318,6 +363,7 @@ pub fn sync_database_with_filesystem(
     let volume_cache = sync_volumes(conn)?;
     let mut dirs_to_process = dirs.to_vec();
 
+    // Update mounting point of volume within watched directories if changed
     if volume_cache.any_changes() {
         let updated_dirs: Vec<_> = dirs
             .iter()
@@ -337,7 +383,7 @@ pub fn sync_database_with_filesystem(
             state
                 .file_watcher
                 .lock()?
-                .start(updated_dirs, app_handle.clone())
+                .start(app_handle.clone(), updated_dirs)
                 .map_err(|e| e.to_string())?;
         }
     }
@@ -347,6 +393,7 @@ pub fn sync_database_with_filesystem(
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
+    // Recursively obtain all scanned files from watched directories
     let scanned_files: HashMap<(i64, String), ScannedFile, ahash::RandomState> =
         DATA_POOL.install(|| {
             dirs_to_process
@@ -362,6 +409,7 @@ pub fn sync_database_with_filesystem(
                 .collect()
         });
 
+    // Check for new and to be updated files
     for (key, scanned) in &scanned_files {
         match db_files_map.get(key) {
             None => to_insert.push(scanned),
@@ -373,6 +421,7 @@ pub fn sync_database_with_filesystem(
         }
     }
 
+    // Check for files to be deleted
     let to_delete: Vec<i64> = db_files_map
         .into_iter()
         .filter(|(k, _)| !scanned_files.contains_key(k))
@@ -381,6 +430,7 @@ pub fn sync_database_with_filesystem(
 
     let tx = conn.transaction()?;
 
+    // Insert into the database
     if !to_insert.is_empty() {
         let new_metadata = into_file_metadata(&to_insert);
         if !new_metadata.is_empty() {
@@ -388,6 +438,7 @@ pub fn sync_database_with_filesystem(
         }
     }
 
+    // Update in the database
     if !to_update.is_empty() {
         let changed_metadata: Vec<(i64, FileMetadata)> = DATA_POOL.install(|| {
             to_update
@@ -395,11 +446,13 @@ pub fn sync_database_with_filesystem(
                 .filter_map(|(id, scanned)| get_metadata(scanned).ok().map(|meta| (*id, meta)))
                 .collect()
         });
+
         if !changed_metadata.is_empty() {
             update_in_db(&tx, &changed_metadata)?;
         }
     }
 
+    // Delete from the database
     if !to_delete.is_empty() {
         delete_from_db(&tx, &to_delete)?;
     }
@@ -408,6 +461,7 @@ pub fn sync_database_with_filesystem(
     Ok(())
 }
 
+/// Maps iterable of `ScannedFile` into the vector of `FileMetadata`.
 fn into_file_metadata(scanned_files: &[&ScannedFile]) -> Vec<FileMetadata> {
     DATA_POOL.install(|| {
         scanned_files
@@ -491,17 +545,20 @@ struct FfprobeOutput {
     streams: Vec<FfprobeStream>,
     format: FfprobeFormat,
 }
+
 #[derive(Deserialize)]
 struct FfprobeStream {
     codec_type: Option<String>,
     width: Option<i64>,
     height: Option<i64>,
 }
+
 #[derive(Deserialize)]
 struct FfprobeFormat {
     duration: Option<String>,
 }
 
+/// Multimedia properties of the file.
 #[derive(Default)]
 struct FileProperties {
     width: Option<u64>,
@@ -509,6 +566,11 @@ struct FileProperties {
     duration: Option<u64>,
 }
 
+/// Enriches `ScannedFile` into `FileMetadata`.
+///
+/// # Errors
+/// If an extraction of the `FileProperties` of the file fail, returns `Err`.
+///
 fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
     let media_type = match scanned.mime_type.split('/').next().unwrap_or("") {
         "image" => MediaType::Image,
@@ -550,6 +612,14 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
     })
 }
 
+/// Extracts width and height from the image file.
+///
+/// # Arguments
+/// * `path` - absolute path to the file.
+///
+/// # Errors
+/// If image dimensions cannot be read, returns `Err`.
+///
 fn extract_image_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let (width, height) = image::image_dimensions(path)?;
     Ok(FileProperties {
@@ -559,6 +629,14 @@ fn extract_image_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     })
 }
 
+/// Extracts duration from the audio file.
+///
+/// # Arguments
+/// * `path` - absolute path to the file.
+///
+/// # Errors
+/// If audio duration cannot be read, returns `Err`.
+///
 fn extract_audio_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let tagged_file = Probe::open(path)?.read()?;
     let properties = tagged_file.properties();
@@ -571,6 +649,14 @@ fn extract_audio_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     })
 }
 
+/// Extracts width, height and duration from the video file.
+///
+/// # Arguments
+/// * `path` - absolute path to the file.
+///
+/// # Errors
+/// If video dimensions and duration cannot be read, returns `Err`.
+///
 fn extract_video_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     let output = Command::new(ffprobe_path())
         .args([
@@ -607,6 +693,7 @@ fn extract_video_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
     })
 }
 
+/// Extracts width and height from the iterable of FFprobe streams of the video file.
 fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u64>) {
     streams
         .iter()
@@ -620,6 +707,11 @@ fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u
         .unwrap_or((None, None))
 }
 
+/// Creates a `Hashset` with `ahash::RandomState` of all abosolute paths of .webp files inside of specified directory.
+///
+/// # Arguments
+/// * `thumbnails_dir` - absolute path to the thumbnails directory.
+///
 pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomState> {
     walk_dir(thumbnails_dir)
         .iter()
@@ -637,13 +729,21 @@ pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomStat
         .collect()
 }
 
-pub fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
+/// Creates a UTC timestamp in seconds from the system time result.
+fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
     time.ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
 
+/// Recursively walk directory and obtain a vector of all paths to files inside it.
+///
+/// Uses rayon parallelism and skips hidden files.
+///
+/// # Arguments
+/// * `path` - absolute path to the directory.
+///
 pub fn walk_dir(path: &str) -> Vec<String> {
     WalkDir::new(path)
         .parallelism(jwalk::Parallelism::RayonExistingPool {
@@ -658,6 +758,17 @@ pub fn walk_dir(path: &str) -> Vec<String> {
         .collect()
 }
 
+/// Performs general metadata extraction for specific file.
+/// For optimization reasons additionally requires volume id from the database and relative path to the file.
+///
+/// # Arguments
+/// * `absolute_path` - absolute path to the file.
+/// * `volume_id` - database id of the volume on which the file is stored.
+/// * `relative_path` - path to the file without the volume mounting point.
+///
+/// # Returns
+/// Returns `Some(ScannedFile)` if extraction is successful, otherwise `None`.
+///
 fn scan_multimedia_file(
     absolute_path: String,
     volume_id: i64,
@@ -692,6 +803,16 @@ fn scan_multimedia_file(
     }
 }
 
+/// Computes 128 bit hash based on the size of the file, and head and tail segments of its content.
+///
+/// If file is smaller than sum of the head and tail, entire file content is hashed.
+///
+/// # Returns
+/// Returns hash in hexadecimal format as a string.
+///
+/// # Errors
+/// If file cannot be traveled or its content cannot be read, returns `Err`.
+///
 fn compute_content_hash(file: &mut File, file_size: u64) -> Result<String, io::Error> {
     HASH_CTX.with(|ctx| {
         let mut ctx = ctx.borrow_mut();

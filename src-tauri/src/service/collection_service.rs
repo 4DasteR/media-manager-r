@@ -2,12 +2,14 @@ use crate::service::{collect_query, SearchClause};
 use rusqlite::{params, Connection, Row};
 use serde::Serialize;
 
+/// Type representing all possible error variations in `sevice::collection_service` module.
 #[derive(thiserror::Error, Debug)]
 pub enum CollectionError {
     #[error(transparent)]
     Query(#[from] rusqlite::Error),
 }
 
+/// Representation of the dynamic collection in the database.
 #[derive(Serialize, Debug)]
 pub struct DynamicCollection {
     pub id: u64,
@@ -15,6 +17,7 @@ pub struct DynamicCollection {
     pub filter_query: String,
 }
 
+/// Groups all business logic related to dynamic collections.
 pub struct CollectionService;
 
 impl CollectionService {
@@ -42,7 +45,6 @@ impl CollectionService {
         )?;
         Ok(())
     }
-
 
     pub fn delete(conn: &Connection, name: String) -> Result<(), CollectionError> {
         conn.execute(

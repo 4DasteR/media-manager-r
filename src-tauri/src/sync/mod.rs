@@ -5,6 +5,7 @@ pub mod data_sync;
 pub mod thumbnail_sync;
 pub mod volume_sync;
 
+/// Type representing all possible error variations in `sync` module.
 #[derive(thiserror::Error, Debug)]
 pub enum DataSyncError {
     #[error(transparent)]

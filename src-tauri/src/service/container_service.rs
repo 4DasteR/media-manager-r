@@ -1,22 +1,23 @@
-use crate::service::{
-    collect_paged_search, collect_query, fetch_count, SearchClause,
-};
+use crate::service::{collect_paged_search, collect_query, fetch_count, SearchClause};
 use rusqlite::{params, Connection, Row};
 use serde::Serialize;
 use std::collections::HashMap;
 
+/// Type representing all possible error variations in `sevice::container_service` module.
 #[derive(thiserror::Error, Debug)]
 pub enum ContainerError {
     #[error(transparent)]
     Query(#[from] rusqlite::Error),
 }
 
+/// Representation of the container in the database.
 #[derive(Serialize, Debug)]
 pub struct Container {
     pub container_id: u64,
     pub name: String,
 }
 
+/// Groups all business logic related to containers.
 pub struct ContainerService;
 
 impl ContainerService {

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use std::path::Path;
 use std::{fs, io};
 
+/// Type representing sorting options for querying files from the database.
 #[derive(Deserialize)]
 pub enum SortOption {
     Newest,
@@ -32,6 +33,7 @@ impl SortOption {
     }
 }
 
+/// Type representing filtering rules for the duration of the files.
 #[derive(Deserialize)]
 #[serde(tag = "type", content = "value")]
 pub enum FilterDuration {
@@ -44,30 +46,32 @@ pub enum FilterDuration {
 }
 
 impl FilterDuration {
+    /// Parses enum value into proper snippet of query with placeholder values
+    /// and appends filtering value to provided `params` vector.
     fn to_sql(&self, params: &mut Vec<Value>) -> String {
         match self {
-            FilterDuration::Exact(n) => {
+            Self::Exact(n) => {
                 params.push(Value::from(*n));
                 "f.duration = ?".to_string()
             }
-            FilterDuration::Range(min, max) => {
+            Self::Range(min, max) => {
                 params.push(Value::from(*min));
                 params.push(Value::from(*max));
                 "f.duration BETWEEN ? AND ?".to_string()
             }
-            FilterDuration::GreaterThan(n) => {
+            Self::GreaterThan(n) => {
                 params.push(Value::from(*n));
                 "f.duration > ?".to_string()
             }
-            FilterDuration::GreaterThanEq(n) => {
+            Self::GreaterThanEq(n) => {
                 params.push(Value::from(*n));
                 "f.duration >= ?".to_string()
             }
-            FilterDuration::LessThan(n) => {
+            Self::LessThan(n) => {
                 params.push(Value::from(*n));
                 "f.duration < ?".to_string()
             }
-            FilterDuration::LessThanEq(n) => {
+            Self::LessThanEq(n) => {
                 params.push(Value::from(*n));
                 "f.duration <= ?".to_string()
             }
@@ -75,6 +79,7 @@ impl FilterDuration {
     }
 }
 
+/// Type representing filtering rules for the modification date of the files.
 #[derive(Deserialize)]
 #[serde(tag = "type", content = "value")]
 pub enum FilterDate {
@@ -88,23 +93,25 @@ pub enum FilterDate {
 }
 
 impl FilterDate {
+    /// Parses enum value into proper snippet of query with placeholder values
+    /// and appends filtering value to provided `params` vector.
     fn to_sql(&self, params: &mut Vec<Value>) -> String {
         match self {
-            FilterDate::Exact(timestamp) => {
+            Self::Exact(timestamp) => {
                 let day_start = *timestamp;
                 let day_end = day_start + 86400;
                 params.push(Value::from(day_start));
                 params.push(Value::from(day_end));
                 "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
-            FilterDate::Year(year) => {
+            Self::Year(year) => {
                 let year_start = Self::year_to_timestamp(*year);
                 let year_end = Self::year_to_timestamp(*year + 1);
                 params.push(Value::from(year_start));
                 params.push(Value::from(year_end));
                 "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
-            FilterDate::Month(year, month) => {
+            Self::Month(year, month) => {
                 let month_start = Self::month_to_timestamp(*year, *month);
                 let month_end = if *month == 12 {
                     Self::year_to_timestamp(*year + 1)
@@ -115,38 +122,41 @@ impl FilterDate {
                 params.push(Value::from(month_end));
                 "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
-            FilterDate::YearRange(start_year, end_year) => {
+            Self::YearRange(start_year, end_year) => {
                 let start = Self::year_to_timestamp(*start_year);
                 let end = Self::year_to_timestamp(*end_year + 1);
                 params.push(Value::from(start));
                 params.push(Value::from(end));
                 "f.modified_at >= ? AND f.modified_at < ?".to_string()
             }
-            FilterDate::Range(start, end) => {
+            Self::Range(start, end) => {
                 params.push(Value::from(*start));
                 params.push(Value::from(*end));
                 "f.modified_at BETWEEN ? AND ?".to_string()
             }
-            FilterDate::Before(timestamp) => {
+            Self::Before(timestamp) => {
                 params.push(Value::from(*timestamp));
                 "f.modified_at < ?".to_string()
             }
-            FilterDate::After(timestamp) => {
+            Self::After(timestamp) => {
                 params.push(Value::from(*timestamp));
                 "f.modified_at > ?".to_string()
             }
         }
     }
 
-    fn year_to_timestamp(year: i32) -> i64 {
-        NaiveDate::from_ymd_opt(year, 1, 1)
-            .unwrap()
-            .and_hms_opt(0, 0, 0)
-            .unwrap()
-            .and_utc()
-            .timestamp()
-    }
-
+    /// Converts year and month into UTC timestamp value.
+    ///
+    /// # Arguments
+    /// * `year` - year value.
+    /// * `month` - month value.
+    ///
+    /// # Returns
+    /// Returns UTC timestamp corresponding to provided year and month.
+    ///
+    /// # Panics
+    /// Panics if passed year and month cannot be parsed into proper date.
+    ///
     fn month_to_timestamp(year: i32, month: u32) -> i64 {
         NaiveDate::from_ymd_opt(year, month, 1)
             .unwrap()
@@ -155,8 +165,24 @@ impl FilterDate {
             .and_utc()
             .timestamp()
     }
+
+    /// Converts year into UTC timestamp value.
+    ///
+    /// # Arguments
+    /// * `year` - year value.
+    ///
+    /// # Returns
+    /// Returns UTC timestamp corresponding to provided year.
+    ///
+    /// # Panics
+    /// Panics if passed year cannot be parsed into proper date.
+    ///
+    fn year_to_timestamp(year: i32) -> i64 {
+        Self::month_to_timestamp(year, 1)
+    }
 }
 
+/// Type representing filtering rules for the resolution, width, height, and aspect ratio of the files.
 #[derive(Deserialize)]
 #[serde(tag = "type", content = "value")]
 pub enum FilterResolution {
@@ -178,9 +204,11 @@ pub enum FilterResolution {
 }
 
 impl FilterResolution {
+    /// Parses enum value into proper snippet of query with placeholder values
+    /// and appends filtering value to provided `params` vector.
     fn to_sql(&self, params: &mut Vec<Value>) -> String {
         match self {
-            FilterResolution::Exact(w, h, both_orientations) => {
+            Self::Exact(w, h, both_orientations) => {
                 if *both_orientations {
                     params.push(Value::from(*w));
                     params.push(Value::from(*h));
@@ -193,7 +221,7 @@ impl FilterResolution {
                     "(f.width = ? AND f.height = ?)".to_string()
                 }
             }
-            FilterResolution::Tolerance(w, h, p, both_orientations) => {
+            Self::Tolerance(w, h, p, both_orientations) => {
                 let w_diff = (*w as f64 * (p / 100.0)).round() as i64;
                 let h_diff = (*h as f64 * (p / 100.0)).round() as i64;
 
@@ -215,59 +243,59 @@ impl FilterResolution {
                     "(f.width BETWEEN ? AND ? AND f.height BETWEEN ? AND ?)".to_string()
                 }
             }
-            FilterResolution::Width(w) => {
+            Self::Width(w) => {
                 params.push(Value::from(*w));
                 "f.width = ?".to_string()
             }
-            FilterResolution::Height(h) => {
+            Self::Height(h) => {
                 params.push(Value::from(*h));
                 "f.height = ?".to_string()
             }
-            FilterResolution::WidthTolerance(w, p) => {
+            Self::WidthTolerance(w, p) => {
                 let diff = (*w as f64 * (p / 100.0)).round() as i64;
                 params.push(Value::from(*w - diff));
                 params.push(Value::from(*w + diff));
                 "f.width BETWEEN ? AND ?".to_string()
             }
-            FilterResolution::HeightTolerance(h, p) => {
+            Self::HeightTolerance(h, p) => {
                 let diff = (*h as f64 * (p / 100.0)).round() as i64;
                 params.push(Value::from(*h - diff));
                 params.push(Value::from(*h + diff));
                 "f.height BETWEEN ? AND ?".to_string()
             }
-            FilterResolution::WidthGreater(w) => {
+            Self::WidthGreater(w) => {
                 params.push(Value::from(*w));
                 "f.width > ?".to_string()
             }
-            FilterResolution::WidthGreaterEq(w) => {
+            Self::WidthGreaterEq(w) => {
                 params.push(Value::from(*w));
                 "f.width >= ?".to_string()
             }
-            FilterResolution::WidthLess(w) => {
+            Self::WidthLess(w) => {
                 params.push(Value::from(*w));
                 "f.width < ?".to_string()
             }
-            FilterResolution::WidthLessEq(w) => {
+            Self::WidthLessEq(w) => {
                 params.push(Value::from(*w));
                 "f.width <= ?".to_string()
             }
-            FilterResolution::HeightGreater(h) => {
+            Self::HeightGreater(h) => {
                 params.push(Value::from(*h));
                 "f.height > ?".to_string()
             }
-            FilterResolution::HeightGreaterEq(h) => {
+            Self::HeightGreaterEq(h) => {
                 params.push(Value::from(*h));
                 "f.height >= ?".to_string()
             }
-            FilterResolution::HeightLess(h) => {
+            Self::HeightLess(h) => {
                 params.push(Value::from(*h));
                 "f.height < ?".to_string()
             }
-            FilterResolution::HeightLessEq(h) => {
+            Self::HeightLessEq(h) => {
                 params.push(Value::from(*h));
                 "f.height <= ?".to_string()
             }
-            FilterResolution::AspectRatio(ratio, p) => {
+            Self::AspectRatio(ratio, p) => {
                 let min_ratio = ratio * (1.0 - (p / 100.0));
                 let max_ratio = ratio * (1.0 + (p / 100.0));
                 params.push(Value::from(min_ratio));
@@ -278,6 +306,7 @@ impl FilterResolution {
     }
 }
 
+/// Representation of filtering logic for querying the database.
 #[derive(Deserialize)]
 pub struct FileFilter {
     pub image: bool,
@@ -295,6 +324,7 @@ pub struct FileFilter {
 }
 
 impl FileFilter {
+    /// True if any default filter value was changed, otherwise false.
     pub fn is_active(&self) -> bool {
         let all_media = self.image && self.video && self.audio;
         !all_media
@@ -309,6 +339,7 @@ impl FileFilter {
             || self.has_values(|f| &f.resolutions)
     }
 
+    /// Parses filter into a tuple of query filtering snippets with their parameters as values.
     pub fn to_sql(&self) -> (String, Vec<Value>) {
         let mut conditions = Vec::new();
         let mut params = Vec::new();
@@ -512,6 +543,7 @@ impl FileFilter {
     }
 }
 
+/// Groups all business logic related to files, both in the database and filesystem.
 pub struct FileService;
 
 impl FileService {
@@ -557,6 +589,20 @@ impl FileService {
         )
     }
 
+    /// Returns paginated vector of files in the database with their tags.
+    ///
+    /// Automatically ensures `page_num` and `page_size` cannot be below zero.
+    ///
+    /// # Arguments
+    /// * `conn` - reference to the sqlite connection.
+    /// * `page_num` - page number.
+    /// * `page_size` - page size.
+    /// * `sort_option` - sorting rule for the query.
+    /// * `file_filter` - filtering rules for the query.
+    ///
+    /// # Errors
+    /// If database operations fail, returns `Err`.
+    ///
     pub fn get_page(
         conn: &Connection,
         page_num: u64,
@@ -590,6 +636,15 @@ impl FileService {
         collect_query(conn, &query, params_from_iter(&params), Self::map_file_row)
     }
 
+    /// Returns file from the database with all of its metadata.
+    ///
+    /// # Arguments
+    /// * `conn` - reference to the sqlite connection.
+    /// * `file_id` - id of the file in the database.
+    ///
+    /// # Errors
+    /// If database operations fail, returns `Err`.
+    ///
     pub fn get_file(
         conn: &Connection,
         file_id: u64,
@@ -636,6 +691,19 @@ impl FileService {
         Ok(result)
     }
 
+    /// Returns count of total files returned by the query with filter logic.
+    ///
+    /// # Arguments
+    /// * `conn` - reference to the sqlite connection.
+    /// * `file_filter` - filtering rules for the query.
+    ///
+    /// # Returns
+    /// Returns count of total files returned by the query with filter logic
+    /// alongside boolean flag indicating whether filtering rules where applied.
+    ///
+    /// # Errors
+    /// If database operations fail, returns `Err`.
+    ///
     pub fn get_files_total_count(
         conn: &Connection,
         file_filter: FileFilter,

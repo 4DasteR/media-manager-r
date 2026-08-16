@@ -539,15 +539,6 @@
     })
 
     $effect(() => {
-        return () => {
-            for (const url of objectUrlCache.values()) {
-                URL.revokeObjectURL(url)
-            }
-            objectUrlCache.clear()
-        }
-    })
-
-    $effect(() => {
         if (!galleryDiv) return
 
         const resizeObserver = new ResizeObserver(entries => {
@@ -642,6 +633,16 @@
         return () => {
             mounted = false
             unlistenThumbnail?.()
+        }
+    })
+
+    // onDestroy
+    $effect(() => {
+        return () => {
+            for (const url of objectUrlCache.values()) {
+                URL.revokeObjectURL(url)
+            }
+            objectUrlCache.clear()
         }
     })
 </script>
@@ -1424,6 +1425,7 @@
     font-weight: 500;
     color: $spinner-color;
     gap: 0.5vw;
+    cursor: progress;
 
     &::before {
       content: '';

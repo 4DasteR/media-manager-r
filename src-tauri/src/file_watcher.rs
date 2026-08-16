@@ -1,6 +1,7 @@
 use crate::app_state::AppState;
 use crate::util::sync_app_data;
 use notify::EventKind::*;
+use notify::RecommendedWatcher;
 use notify::RecursiveMode;
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
@@ -8,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::Manager;
 
+/// Type representing all possible error variations in `file_watcher` module.
 #[derive(thiserror::Error, Debug)]
 pub enum FileWatcherError {
     #[error(transparent)]
@@ -17,8 +19,9 @@ pub enum FileWatcherError {
     Io(#[from] io::Error),
 }
 
+/// Represents file watcher for specific directories with debouncer utility.
 pub struct FileWatcherManager {
-    debouncer: Option<Debouncer<notify::RecommendedWatcher, FileIdMap>>,
+    debouncer: Option<Debouncer<RecommendedWatcher, FileIdMap>>,
     watched_directories: Vec<PathBuf>,
 }
 
@@ -30,10 +33,22 @@ impl FileWatcherManager {
         }
     }
 
+    /// Starts recursive file watcher for given vector of directories.
+    /// Utlizes database-filesystem synchronization mechanism on any detected change in watched directories.
+    ///
+    /// If file watcher is already running it is stopped and started anew.
+    ///
+    /// # Arguments
+    /// * `app_handle` - application handle.
+    /// * `directories` - vector of directories to be watched.
+    ///
+    /// # Errors
+    /// If watching process fails, returns `Err`.
+    ///
     pub fn start(
         &mut self,
-        directories: Vec<String>,
         app_handle: tauri::AppHandle,
+        directories: Vec<String>,
     ) -> Result<(), FileWatcherError> {
         self.stop();
         let state: tauri::State<AppState> = app_handle.state();
@@ -51,6 +66,7 @@ impl FileWatcherManager {
 
         let valid_dirs_clone = valid_dirs.clone();
 
+        // Debouncer logic with detected event logic
         let mut debouncer = new_debouncer(
             Duration::from_millis(500),
             None,
@@ -66,6 +82,7 @@ impl FileWatcherManager {
                             .map(|p| p.to_string_lossy().into_owned())
                             .collect();
 
+                        // Synchronize filesystem with database to reflect detected changes
                         if let Ok(mut conn) = pool_clone.get() {
                             sync_app_data(&app_handle, &mut conn, &dirs_strings)
                         }
@@ -77,6 +94,7 @@ impl FileWatcherManager {
             },
         )?;
 
+        // Start recursive file watching
         for dir in &valid_dirs {
             let path = Path::new(dir);
             if path.exists() && path.is_dir() {
@@ -89,6 +107,7 @@ impl FileWatcherManager {
         Ok(())
     }
 
+    /// Stops active file watcher and clears its vector of watched directories.
     pub fn stop(&mut self) {
         if let Some(debouncer) = self.debouncer.take() {
             drop(debouncer);
