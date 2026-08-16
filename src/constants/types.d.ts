@@ -157,6 +157,8 @@ export type FilterDate =
     | { type: 'Range'; value: [number, number] }
     | { type: 'Before'; value: number }
     | { type: 'After'; value: number }
+    | { type: 'YearBefore'; value: number }
+    | { type: 'YearAfter'; value: number}
 
 export type FilterResolution =
     | { type: 'Exact'; value: [number, number, boolean] } // [width, height, bothOrientations]

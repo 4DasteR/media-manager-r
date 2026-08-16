@@ -90,6 +90,8 @@ pub enum FilterDate {
     Range(i64, i64),
     Before(i64),
     After(i64),
+    YearBefore(i32),
+    YearAfter(i32),
 }
 
 impl FilterDate {
@@ -142,6 +144,16 @@ impl FilterDate {
                 params.push(Value::from(*timestamp));
                 "f.modified_at > ?".to_string()
             }
+            Self::YearBefore(year) => {
+                let year_timestamp = Self::year_to_timestamp(*year);
+                params.push(Value::from(year_timestamp));
+                "f.modified_at < ?".to_string()
+            }
+            Self::YearAfter(year) => {
+                let year_after_timestamp = Self::year_to_timestamp(*year + 1);
+                params.push(Value::from(year_after_timestamp));
+                "f.modified_at >= ?".to_string()
+            }
         }
     }
 
@@ -166,7 +178,7 @@ impl FilterDate {
             .timestamp()
     }
 
-    /// Converts year into UTC timestamp value.
+    /// Converts year into UTC timestamp value with month set to January.
     ///
     /// # Arguments
     /// * `year` - year value.

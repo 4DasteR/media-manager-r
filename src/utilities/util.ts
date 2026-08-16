@@ -295,6 +295,16 @@ export function parseDateFilter(value: string): FilterDate | null {
         return {type: 'Year', value: parseInt(yearMatch[1], 10)};
     }
 
+    const yearAfterMatch = value.match(/^>(\d{4})$/)
+    if (yearAfterMatch) {
+        return {type: 'YearAfter', value: parseInt(yearAfterMatch[1], 10)}
+    }
+
+    const yearBeforeMatch = value.match(/^<(\d{4})$/)
+    if (yearBeforeMatch) {
+        return {type: 'YearBefore', value: parseInt(yearBeforeMatch[1], 10)}
+    }
+
     return null;
 }
 
