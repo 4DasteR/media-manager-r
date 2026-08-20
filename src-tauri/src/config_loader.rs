@@ -1,6 +1,6 @@
 use config::{Config, File};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 use strum::{Display, EnumString};
 
@@ -33,6 +33,8 @@ pub struct Settings {
     pub directories: Vec<String>,
     pub thumbnails_dir: Option<String>,
     pub theme: Theme,
+    #[serde(skip)]
+    config_path: PathBuf,
 }
 
 impl Default for Settings {
@@ -41,26 +43,23 @@ impl Default for Settings {
             directories: Vec::new(),
             thumbnails_dir: None,
             theme: Theme::Light,
+            config_path: PathBuf::new(),
         }
     }
 }
 
 impl Settings {
-    const CONFIG_PATH: &'static str = "config/config.toml";
+    // const CONFIG_PATH: &'static str = "config/config.toml";
 
     /// Creates new settings object. First attempts to load config from the existing file,
     /// if it fails then creates new config file with the default values.
-    pub fn new() -> Result<Self, ConfigError> {
-        let config_path = Path::new(Self::CONFIG_PATH);
-        let default_settings = Settings::default();
+    pub fn new(config_path: &Path) -> Result<Self, ConfigError> {
+        let mut default_settings = Settings::default();
+        default_settings.config_path = PathBuf::from(config_path);
 
-        if !config_path.exists() {
-            if let Some(parent) = config_path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-
+        if !default_settings.config_path.exists() {
             let toml_content = toml::to_string_pretty(&default_settings)?;
-            fs::write(config_path, toml_content)?;
+            fs::write(&default_settings.config_path, toml_content)?;
 
             return Ok(default_settings);
         }
@@ -69,7 +68,7 @@ impl Settings {
             .set_default("directories", default_settings.directories)?
             .set_default("thumbnails_dir", default_settings.thumbnails_dir)?
             .set_default("theme", default_settings.theme.to_string())?
-            .add_source(File::with_name(Self::CONFIG_PATH))
+            .add_source(File::from(default_settings.config_path))
             .build()?
             .try_deserialize()?;
 
@@ -79,7 +78,7 @@ impl Settings {
     /// Saves changes to the settings into the config file.
     pub fn save(&self) -> Result<(), ConfigError> {
         let toml_content = toml::to_string_pretty(self)?;
-        fs::write(Self::CONFIG_PATH, toml_content)?;
+        fs::write(&self.config_path, toml_content)?;
         Ok(())
     }
 }

@@ -17,27 +17,49 @@ use crate::file_watcher::FileWatcherManager;
 use crate::service::tag_service::TagService;
 use ffmpeg_sidecar::download::auto_download;
 use service::tag_service;
+use std::fs;
 use std::sync::{Arc, Mutex, RwLock};
 use sync::data_sync;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let settings = Settings::new().expect("Failed to initialize settings");
-    auto_download().expect("Failed to download ffmpeg");
-    let pool = data_sync::establish_pool(5).expect("Failed to establish connection pool");
-
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
-        .manage(AppState {
-            settings: Arc::new(RwLock::new(settings)),
-            file_watcher: Mutex::new(FileWatcherManager::new()),
-            pool: pool.clone(),
-        })
         .setup(|app| {
+            let app_data_dir = app
+                .path()
+                .app_data_dir()
+                .expect("Failed to resolve app data directory");
+
+            fs::create_dir_all(&app_data_dir).expect("Failed to create app data directory");
+
+            // Settings file setup
+            let config_path = app_data_dir.join("config.toml");
+            let settings = Settings::new(&config_path).expect("Failed to initialize settings");
+
+            // FFmpeg download
+            auto_download().expect("Failed to download ffmpeg");
+
+            // Database pool setup
+            let database_path = app_data_dir.join("data/data.db");
+            let pool = data_sync::establish_pool(&database_path, 5)
+                .expect("Failed to establish connection pool");
+
+            // State initialization
+            app.manage(AppState {
+                settings: Arc::new(RwLock::new(settings)),
+                file_watcher: Mutex::new(FileWatcherManager::new()),
+                pool: pool.clone(),
+            });
+
             let app_handle = app.handle().clone();
+            let thumbnails_dir = util::get_thumbnails_dir(app_handle.clone())
+                .expect("Failed to obtain thumbnails directory");
+            fs::create_dir_all(thumbnails_dir).expect("Failed to create thumbnails directory");
+
             let state = app.state::<AppState>();
 
             let directories = state

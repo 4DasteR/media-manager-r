@@ -83,7 +83,6 @@ static RESIZE_ALG: std::sync::LazyLock<ResizeOptions> = std::sync::LazyLock::new
 const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
-pub const THUMBNAIL_PREFIX: &Option<&str> = &Some("thumbnails");
 
 /// Resolve absolute path of the thumbnail file.
 fn get_output_path(hash: &str, output_dir: &str) -> PathBuf {

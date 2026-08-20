@@ -134,7 +134,6 @@ static DATA_POOL: LazyLock<Arc<rayon::ThreadPool>> = LazyLock::new(|| {
     )
 });
 
-const DB_PATH: &str = "data/data.db";
 const HASH_HEAD_SIZE: u64 = 1024 * 1024;
 const HASH_TAIL_SIZE: u64 = 64 * 1024;
 
@@ -149,14 +148,15 @@ const HASH_TAIL_SIZE: u64 = 64 * 1024;
 /// # Errors
 /// If database file cannot be created or the schema generation fails returns `Err`.
 ///
-pub fn establish_pool(max_size: u32) -> Result<Pool<SqliteConnectionManager>, DataSyncError> {
-    if let Some(parent) = Path::new(DB_PATH).parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
+pub fn establish_pool(
+    database_path: &Path,
+    max_size: u32,
+) -> Result<Pool<SqliteConnectionManager>, DataSyncError> {
+    if let Some(parent) = database_path.parent() {
+        fs::create_dir_all(parent)?;
     }
 
-    let manager = SqliteConnectionManager::file(DB_PATH).with_init(|conn| {
+    let manager = SqliteConnectionManager::file(database_path).with_init(|conn| {
         conn.busy_timeout(Duration::from_secs(5))?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;

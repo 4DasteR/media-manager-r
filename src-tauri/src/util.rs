@@ -1,27 +1,17 @@
+use crate::app_state::AppState;
 use crate::application_error::ApplicationError;
 use crate::data_sync;
 use rusqlite::Connection;
+use std::path::PathBuf;
 use tauri::{Emitter, Manager};
 
-pub fn get_dir_or_app_data(
-    dir: &Option<String>,
-    app_handle: &tauri::AppHandle,
-    app_dir_parent: &Option<&str>,
-) -> Result<String, ApplicationError> {
-    Ok(match dir {
-        Some(dir) => dir.clone(),
-        None => {
-            let app_dir = app_handle
-                .path()
-                .app_data_dir()?
-                .to_string_lossy()
-                .to_string();
-            let prefix = match app_dir_parent {
-                Some(prefix) => format!("{}/", prefix),
-                None => "".to_string(),
-            };
-            format!("{}{}", prefix, app_dir)
-        }
+pub fn get_thumbnails_dir(app_handle: tauri::AppHandle) -> Result<PathBuf, ApplicationError> {
+    let state = app_handle.state::<AppState>();
+    let settings_thumbnails_dir = &state.settings.read()?.thumbnails_dir;
+
+    Ok(match settings_thumbnails_dir {
+        Some(dir) => PathBuf::from(dir),
+        None => app_handle.path().app_data_dir()?.join("thumbnails")
     })
 }
 
