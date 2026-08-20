@@ -75,7 +75,7 @@ pub async fn sync_thumbnails(app_handle: tauri::AppHandle) -> Result<(), Applica
     THUMBNAIL_GEN_PENDING.store(true, Ordering::Release);
 
     while THUMBNAIL_GEN_PENDING.swap(false, Ordering::Acquire) {
-        sync(&app_handle, &thumbnails_dir.to_string_lossy()).await?;
+        sync(&app_handle, &thumbnails_dir).await?;
     }
 
     THUMBNAIL_GEN_FLAG.store(false, Ordering::Release);

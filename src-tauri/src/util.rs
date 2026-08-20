@@ -26,7 +26,7 @@ pub fn get_cpus() -> usize {
 /// * `sync-started` - synchronization process has started.
 /// * `sync-completed` - synchronization process has ended, with boolean payload.
 ///
-pub fn sync_app_data(app_handle: &tauri::AppHandle, conn: &mut Connection, dirs: &[String]) {
+pub fn sync_app_data(app_handle: &tauri::AppHandle, conn: &mut Connection, dirs: &[PathBuf]) {
     let _ = &app_handle.emit("sync-started", ());
     match data_sync::sync_database_with_filesystem(app_handle, conn, dirs) {
         Ok(_) => {

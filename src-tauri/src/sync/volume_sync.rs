@@ -3,6 +3,7 @@ use ahash::AHashMap;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef};
 use rusqlite::{params, Connection, ToSql};
 use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use strum::{AsRefStr, EnumString};
 use sysinfo::{Disk, Disks};
@@ -33,8 +34,8 @@ impl ToSql for StorageType {
 
 /// Cache of all available volumes within the system with tracked mounting point changes.
 pub struct VolumeCache {
-    volumes: Vec<(i64, String)>,
-    changes: AHashMap<String, String>,
+    volumes: Vec<(i64, PathBuf)>,
+    changes: AHashMap<PathBuf, PathBuf>,
 }
 
 impl VolumeCache {
@@ -47,7 +48,10 @@ impl VolumeCache {
     /// # Errors
     /// If database operations fail, returns `Err`.
     ///
-    fn new(conn: &Connection, changes: AHashMap<String, String>) -> Result<Self, rusqlite::Error> {
+    fn new(
+        conn: &Connection,
+        changes: AHashMap<PathBuf, PathBuf>,
+    ) -> Result<Self, rusqlite::Error> {
         let mut stmt = conn.prepare(
             "SELECT id, mount_point FROM volumes
              WHERE available = 1
@@ -55,7 +59,12 @@ impl VolumeCache {
         )?;
 
         let volumes = stmt
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .query_map([], |row| {
+                let id: i64 = row.get(0)?;
+                let mount_str: String = row.get(1)?;
+
+                Ok((id, PathBuf::from(mount_str)))
+            })?
             .filter_map(Result::ok)
             .collect();
 
@@ -72,11 +81,10 @@ impl VolumeCache {
     /// # Returns
     /// `Some((volume id, relative path))` if path can be resolved, otherwise `None`.
     ///
-    pub fn resolve_path(&self, path: &str) -> Option<(i64, String)> {
+    pub fn resolve_path(&self, path: &Path) -> Option<(i64, PathBuf)> {
         for (id, mount_point) in &self.volumes {
-            if let Some(suffix) = path.strip_prefix(mount_point) {
-                let rel_path = suffix.trim_start_matches(['/', '\\']).to_string();
-                return Some((*id, rel_path));
+            if let Ok(rel_path) = path.strip_prefix(mount_point) {
+                return Some((*id, rel_path.to_path_buf()));
             }
         }
         None
@@ -90,13 +98,13 @@ impl VolumeCache {
     /// # Returns
     /// Returns new absolute path to the file.
     ///
-    pub fn replace_abs_path_mounting_point(&self, path: &str) -> String {
+    pub fn replace_abs_path_mounting_point(&self, path: &Path) -> PathBuf {
         for (old_mount, new_mount) in &self.changes {
-            if let Some(suffix) = path.strip_prefix(old_mount) {
-                return format!("{}{}", new_mount, suffix);
+            if let Ok(suffix) = path.strip_prefix(old_mount) {
+                return new_mount.join(suffix);
             }
         }
-        path.to_string()
+        path.to_path_buf()
     }
 
     /// Returns true if any mounting point changed, otherwise false.
@@ -122,8 +130,13 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     let disks = Disks::new_with_refreshed_list();
 
     let mut stmt = conn.prepare("SELECT uuid, mount_point FROM volumes WHERE available = 1")?;
-    let old_mounts: AHashMap<String, String> = stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+    let old_mounts: AHashMap<String, PathBuf> = stmt
+        .query_map([], |row| {
+            let uuid: String = row.get(0)?;
+            let mount: String = row.get(1)?;
+
+            Ok((uuid, PathBuf::from(mount)))
+        })?
         .filter_map(Result::ok)
         .collect();
 
@@ -135,7 +148,7 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     let mut changes = AHashMap::new();
 
     for disk in disks.list() {
-        let mount_point = disk.mount_point().to_string_lossy().into_owned();
+        let mount_point = disk.mount_point();
         let label = disk.name().to_string_lossy().into_owned();
         let storage_type = classify_storage(disk);
         let uuid = get_volume_uuid(disk)
@@ -143,7 +156,7 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
 
         if let Some(old_mount) = old_mounts.get(&uuid) {
             if old_mount != &mount_point {
-                changes.insert(old_mount.clone(), mount_point.clone());
+                changes.insert(old_mount.clone(), mount_point.to_path_buf());
             }
         }
 
@@ -155,7 +168,7 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
                 mount_point = excluded.mount_point,
                 storage_type = excluded.storage_type,
                 available = 1",
-            params![uuid, label, mount_point, &storage_type],
+            params![uuid, label, mount_point.to_string_lossy(), &storage_type],
         )?;
     }
 

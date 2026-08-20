@@ -7,7 +7,7 @@ use crate::util::get_cpus;
 use ahash::AHashSet;
 use rayon::iter::IntoParallelIterator;
 use rayon::iter::ParallelIterator;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use tauri::{Emitter, Manager};
 
@@ -34,10 +34,10 @@ static THUMBNAIL_POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
 ///
 pub async fn sync(
     app_handle: &tauri::AppHandle,
-    thumbnails_dir: &str,
+    thumbnails_dir: &Path,
 ) -> Result<(), ApplicationError> {
     let state: tauri::State<AppState> = app_handle.state();
-    let thumbnails_dir_for_scan = thumbnails_dir.to_string();
+    let thumbnails_dir_for_scan = thumbnails_dir.to_path_buf();
 
     // Loading file data from the database
     // Loading paths of existing thumbnails in given directory.
@@ -54,7 +54,7 @@ pub async fn sync(
         },
         async {
             tauri::async_runtime::spawn_blocking(move || -> AHashSet<String> {
-                data_sync::get_thumbnails(&thumbnails_dir_for_scan)
+                data_sync::get_thumbnails_hashes(&thumbnails_dir_for_scan)
                     .into_iter()
                     .collect()
             })
@@ -73,9 +73,9 @@ pub async fn sync(
 
     // Deletes thumbnails for files that are no longer in the database
     if !to_delete.is_empty() {
-        let thumbnail_dir_clone = thumbnails_dir.to_string();
+        let thumbnail_dir_path = PathBuf::from(thumbnails_dir);
         let _ = tauri::async_runtime::spawn_blocking(move || {
-            let _ = delete_thumbnail(&thumbnail_dir_clone, to_delete);
+            let _ = delete_thumbnail(thumbnail_dir_path, to_delete);
         })
         .await;
     }
@@ -101,7 +101,7 @@ pub async fn sync(
     });
 
     let app_handle_clone = app_handle.clone();
-    let thumbnails_dir_clone = thumbnails_dir.to_string();
+    let thumbnails_dir_clone = thumbnails_dir.to_path_buf();
 
     // Thumbnail generation
     tauri::async_runtime::spawn_blocking(move || {

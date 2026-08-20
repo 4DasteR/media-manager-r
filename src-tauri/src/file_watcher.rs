@@ -48,7 +48,7 @@ impl FileWatcherManager {
     pub fn start(
         &mut self,
         app_handle: tauri::AppHandle,
-        directories: Vec<String>,
+        directories: Vec<PathBuf>,
     ) -> Result<(), FileWatcherError> {
         self.stop();
         let state: tauri::State<AppState> = app_handle.state();
@@ -56,7 +56,6 @@ impl FileWatcherManager {
 
         let valid_dirs: Vec<PathBuf> = directories
             .into_iter()
-            .map(PathBuf::from)
             .filter(|p| p.exists() && p.is_dir())
             .collect();
 
@@ -77,14 +76,9 @@ impl FileWatcherManager {
                         .any(|event| matches!(event.kind, Create(_) | Modify(_) | Remove(_) | Any));
 
                     if has_relevant_events {
-                        let dirs_strings: Vec<String> = valid_dirs_clone
-                            .iter()
-                            .map(|p| p.to_string_lossy().into_owned())
-                            .collect();
-
                         // Synchronize filesystem with database to reflect detected changes
                         if let Ok(mut conn) = pool_clone.get() {
-                            sync_app_data(&app_handle, &mut conn, &dirs_strings)
+                            sync_app_data(&app_handle, &mut conn, &valid_dirs_clone)
                         }
                     }
                 }

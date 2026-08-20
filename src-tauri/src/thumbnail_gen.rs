@@ -84,19 +84,6 @@ const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 
-/// Resolve absolute path of the thumbnail file.
-fn get_output_path(hash: &str, output_dir: &str) -> PathBuf {
-    Path::new(output_dir).join(format!("{hash}.webp"))
-}
-
-/// Check for the existence of the given path, if it doesn't exist returns `Err`.
-fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    Ok(())
-}
-
 /// Directly encodes and saves thumbnail of the image file.
 ///
 /// # Arguments
@@ -110,7 +97,7 @@ fn ensure_output_dir(output_path: &Path) -> Result<(), ThumbnailError> {
 fn encode_and_save_direct(
     img: &DynamicImage,
     hash: &str,
-    output_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     let webp_data = match img {
         DynamicImage::ImageRgb8(rgb) => {
@@ -127,8 +114,7 @@ fn encode_and_save_direct(
         }
     };
 
-    let output_path = get_output_path(hash, output_dir);
-    ensure_output_dir(&output_path)?;
+    let output_path = thumbnail_dir.join(format!("{hash}.webp"));
     fs::write(&output_path, &*webp_data)?;
     Ok(())
 }
@@ -151,7 +137,7 @@ fn encode_and_save_direct(
 fn process_and_save_thumbnail(
     img: DynamicImage,
     hash: &str,
-    output_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     let src_width = img.width();
     let src_height = img.height();
@@ -162,7 +148,7 @@ fn process_and_save_thumbnail(
 
     // Encode directly if image is lower or equal thumbnail resolution
     if src_width <= MAX_WIDTH && src_height <= MAX_HEIGHT {
-        return encode_and_save_direct(&img, hash, output_dir);
+        return encode_and_save_direct(&img, hash, thumbnail_dir);
     }
 
     // Calculate aspect ratio factor
@@ -220,8 +206,7 @@ fn process_and_save_thumbnail(
         }
     })?;
 
-    let output_path = get_output_path(hash, output_dir);
-    ensure_output_dir(&output_path)?;
+    let output_path = thumbnail_dir.join(format!("{hash}.webp"));
     fs::write(&output_path, &*webp_data)?;
 
     Ok(())
@@ -257,7 +242,7 @@ fn extract_embedded_cover(input_path: &str) -> Result<DynamicImage, ThumbnailErr
 fn generate_thumbnail_from_image(
     input_path: &str,
     hash: &str,
-    thumbnail_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     let orientation = read_image_orientation(input_path)?;
     let file = File::open(input_path)?;
@@ -271,7 +256,7 @@ fn generate_thumbnail_from_image(
 fn generate_thumbnail_from_video(
     input_path: &str,
     hash: &str,
-    thumbnail_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     if let Ok(img) = extract_embedded_cover(input_path) {
         if process_and_save_thumbnail(img, hash, thumbnail_dir).is_ok() {
@@ -318,7 +303,7 @@ fn generate_thumbnail_from_video(
 fn generate_thumbnail_from_audio(
     input_path: &str,
     hash: &str,
-    thumbnail_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     let img = extract_embedded_cover(input_path)?;
     process_and_save_thumbnail(img, hash, thumbnail_dir)
@@ -328,7 +313,7 @@ pub fn generate_thumbnail(
     input_path: &str,
     media_type: MediaType,
     hash: &str,
-    thumbnail_dir: &str,
+    thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
     match media_type {
         MediaType::Image => generate_thumbnail_from_image(input_path, hash, thumbnail_dir),
@@ -338,10 +323,9 @@ pub fn generate_thumbnail(
     }
 }
 
-pub fn delete_thumbnail(thumbnail_dir: &str, hashes: Vec<String>) -> Result<(), ThumbnailError> {
+pub fn delete_thumbnail(thumbnail_dir: PathBuf, hashes: Vec<String>) -> Result<(), ThumbnailError> {
     let delete_file = |hash: &String| -> Result<(), ThumbnailError> {
-        let path = format!("{thumbnail_dir}/{hash}.webp");
-        match fs::remove_file(path) {
+        match fs::remove_file(thumbnail_dir.join(format!("{hash}.webp"))) {
             Ok(_) => Ok(()),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.into()),

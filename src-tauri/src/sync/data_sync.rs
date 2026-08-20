@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::hash::Hasher;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
 use std::sync::{Arc, LazyLock};
@@ -54,7 +54,7 @@ impl ToSql for MediaType {
 #[derive(Serialize)]
 pub struct FileMetadata {
     pub volume_id: i64,
-    pub path: String, // Relative inside the volume, absolute when sent via IPC
+    pub path: String, // Relative inside the volume, absolute when read from database and sent via IPC
     pub hash: String,
     pub media_type: MediaType,
     pub mime_type: String,
@@ -94,9 +94,9 @@ struct DbFilePiece {
 
 /// File metadata after scanning process with id of corresponding volume in the database.
 struct ScannedFile {
-    absolute_path: String,
+    absolute_path: PathBuf,
     volume_id: i64,
-    relative_path: String,
+    relative_path: PathBuf,
     hash: String,
     mime_type: String,
     size: u64,
@@ -316,7 +316,7 @@ pub fn establish_pool(
 ///
 fn load_metadata_from_db(
     conn: &Connection,
-) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
+) -> Result<AHashMap<(i64, PathBuf), DbFilePiece>, DataSyncError> {
     let mut stmt = conn.prepare(
         "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size
          FROM files f
@@ -326,8 +326,9 @@ fn load_metadata_from_db(
 
     let db_files = stmt
         .query_map([], |row| {
+            let relative_path: String = row.get(2)?;
             Ok((
-                (row.get(1)?, row.get(2)?),
+                (row.get(1)?, PathBuf::from(relative_path)),
                 DbFilePiece {
                     id: row.get(0)?,
                     modified_at: row.get(3)?,
@@ -358,7 +359,7 @@ fn load_metadata_from_db(
 pub fn sync_database_with_filesystem(
     app_handle: &tauri::AppHandle,
     conn: &mut Connection,
-    dirs: &[String],
+    dirs: &[PathBuf],
 ) -> Result<(), DataSyncError> {
     let volume_cache = sync_volumes(conn)?;
     let mut dirs_to_process = dirs.to_vec();
@@ -367,7 +368,7 @@ pub fn sync_database_with_filesystem(
     if volume_cache.any_changes() {
         let updated_dirs: Vec<_> = dirs
             .iter()
-            .map(|dir| volume_cache.replace_abs_path_mounting_point(dir))
+            .map(|dir| volume_cache.replace_abs_path_mounting_point(dir.as_ref()))
             .collect();
 
         if dirs != updated_dirs {
@@ -394,8 +395,8 @@ pub fn sync_database_with_filesystem(
     let mut to_update = Vec::new();
 
     // Recursively obtain all scanned files from watched directories
-    let scanned_files: HashMap<(i64, String), ScannedFile, ahash::RandomState> =
-        DATA_POOL.install(|| {
+    let scanned_files: HashMap<(i64, PathBuf), ScannedFile, ahash::RandomState> = DATA_POOL
+        .install(|| {
             dirs_to_process
                 .iter()
                 .flat_map(|dir| walk_dir(dir))
@@ -403,7 +404,7 @@ pub fn sync_database_with_filesystem(
                 .par_iter()
                 .filter_map(|abs_path| {
                     let (vol_id, rel_path) = volume_cache.resolve_path(abs_path)?;
-                    scan_multimedia_file(abs_path.clone(), vol_id, rel_path)
+                    scan_multimedia_file(abs_path, vol_id, &rel_path)
                 })
                 .map(|scanned| ((scanned.volume_id, scanned.relative_path.clone()), scanned))
                 .collect()
@@ -598,7 +599,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
 
     Ok(FileMetadata {
         volume_id: scanned.volume_id,
-        path: scanned.relative_path.clone(),
+        path: scanned.relative_path.to_string_lossy().into_owned(),
         hash: scanned.hash.clone(),
         media_type,
         mime_type: scanned.mime_type.clone(),
@@ -620,7 +621,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
 /// # Errors
 /// If image dimensions cannot be read, returns `Err`.
 ///
-fn extract_image_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
+fn extract_image_metadata(path: &Path) -> Result<FileProperties, DataSyncError> {
     let (width, height) = image::image_dimensions(path)?;
     Ok(FileProperties {
         width: Some(width as u64),
@@ -637,7 +638,7 @@ fn extract_image_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
 /// # Errors
 /// If audio duration cannot be read, returns `Err`.
 ///
-fn extract_audio_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
+fn extract_audio_metadata(path: &Path) -> Result<FileProperties, DataSyncError> {
     let tagged_file = Probe::open(path)?.read()?;
     let properties = tagged_file.properties();
     let duration = properties.duration().as_secs();
@@ -657,7 +658,7 @@ fn extract_audio_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
 /// # Errors
 /// If video dimensions and duration cannot be read, returns `Err`.
 ///
-fn extract_video_metadata(path: &str) -> Result<FileProperties, DataSyncError> {
+fn extract_video_metadata(path: &Path) -> Result<FileProperties, DataSyncError> {
     let output = Command::new(ffprobe_path())
         .args([
             "-v",
@@ -707,17 +708,36 @@ fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u
         .unwrap_or((None, None))
 }
 
-/// Creates a `Hashset` with `ahash::RandomState` of all abosolute paths of .webp files inside of specified directory.
+/// Recursively walk directory and obtain a vector of all paths to files inside it.
+///
+/// Uses rayon parallelism and skips hidden files.
 ///
 /// # Arguments
-/// * `thumbnails_dir` - absolute path to the thumbnails directory.
+/// * `path` - absolute path to the directory.
 ///
-pub fn get_thumbnails(thumbnails_dir: &str) -> HashSet<String, ahash::RandomState> {
+pub fn walk_dir(path: &Path) -> Vec<PathBuf> {
+    WalkDir::new(path)
+        .parallelism(jwalk::Parallelism::RayonExistingPool {
+            pool: DATA_POOL.clone(),
+            busy_timeout: None,
+        })
+        .skip_hidden(true)
+        .into_iter()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_file())
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// Creates a `Hashset` with `ahash::RandomState` of all absolute paths of .webp files inside specified directory.
+///
+/// # Arguments
+/// * `thumbnails_dir` - absolute path to the thumbnails' directory.
+///
+pub fn get_thumbnails_hashes(thumbnails_dir: &Path) -> HashSet<String, ahash::RandomState> {
     walk_dir(thumbnails_dir)
         .iter()
-        .filter_map(|entry| {
-            let path = Path::new(entry);
-
+        .filter_map(|path| {
             if path.extension().is_some_and(|ext| ext == "webp") {
                 path.file_stem()
                     .and_then(|stem| stem.to_str())
@@ -737,27 +757,6 @@ fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
         .unwrap_or(0)
 }
 
-/// Recursively walk directory and obtain a vector of all paths to files inside it.
-///
-/// Uses rayon parallelism and skips hidden files.
-///
-/// # Arguments
-/// * `path` - absolute path to the directory.
-///
-pub fn walk_dir(path: &str) -> Vec<String> {
-    WalkDir::new(path)
-        .parallelism(jwalk::Parallelism::RayonExistingPool {
-            pool: DATA_POOL.clone(),
-            busy_timeout: None,
-        })
-        .skip_hidden(true)
-        .into_iter()
-        .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.file_type().is_file())
-        .map(|entry| entry.path().to_string_lossy().into_owned())
-        .collect()
-}
-
 /// Performs general metadata extraction for specific file.
 /// For optimization reasons additionally requires volume id from the database and relative path to the file.
 ///
@@ -770,11 +769,11 @@ pub fn walk_dir(path: &str) -> Vec<String> {
 /// Returns `Some(ScannedFile)` if extraction is successful, otherwise `None`.
 ///
 fn scan_multimedia_file(
-    absolute_path: String,
+    absolute_path: &Path,
     volume_id: i64,
-    relative_path: String,
+    relative_path: &Path,
 ) -> Option<ScannedFile> {
-    let mut file = File::open(&absolute_path).ok()?;
+    let mut file = File::open(absolute_path).ok()?;
     let mut magic_buffer = [0u8; 256];
     let bytes_read = file.read(&mut magic_buffer).ok()?;
     let mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
@@ -789,9 +788,9 @@ fn scan_multimedia_file(
         let hash = compute_content_hash(&mut file, size).ok()?;
 
         Some(ScannedFile {
-            absolute_path,
+            absolute_path: PathBuf::from(absolute_path),
             volume_id,
-            relative_path,
+            relative_path: PathBuf::from(relative_path),
             hash,
             mime_type: mime_type.to_string(),
             size: metadata.len(),

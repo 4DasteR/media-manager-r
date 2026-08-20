@@ -1,5 +1,5 @@
 use crate::service::{collect_query, placeholders};
-use crate::sync::data_sync::{FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType};
+use crate::sync::data_sync::{walk_dir, FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType};
 use crate::sync::volume_sync::get_volume_id_for_path_db;
 use crate::sync::DataSyncError;
 use chrono::NaiveDate;
@@ -415,11 +415,13 @@ impl FileFilter {
         };
 
         for name in names {
-            if name.chars().count() < 3 {
-                params.push(Value::from(name.clone()));
+            let normalized_name = name.replace('\\', "/");
+
+            if normalized_name.chars().count() < 3 {
+                params.push(Value::from(normalized_name));
                 conditions.push("f.path LIKE '%' || ? || '%'".to_string());
             } else {
-                let clean_name = name.replace('"', "");
+                let clean_name = normalized_name.replace('"', "");
                 let match_query = format!("\"{}\"", clean_name);
                 params.push(Value::from(match_query));
                 conditions.push(
@@ -792,30 +794,24 @@ impl FileService {
         Ok(())
     }
 
-    pub fn move_files(from_path: &str, to_path: &str) -> Result<(), DataSyncError> {
-        let from_dir = Path::new(from_path);
-        let to_dir = Path::new(to_path);
-
+    pub fn move_files(from_dir: &Path, to_dir: &Path) -> Result<(), DataSyncError> {
         if !from_dir.exists() {
             return Err(DataSyncError::Other(format!(
-                "Source path '{}' doesn't exist!",
-                from_path
+                "Source path '{from_dir:?}' doesn't exist!"
             )));
         }
 
-        if !from_dir.is_dir() {
+        if !to_dir.is_dir() {
             return Err(DataSyncError::Other(format!(
-                "Source path '{}' is not a directory!",
-                from_path
+                "Source path '{to_dir:?}' is not a directory!"
             )));
         }
 
-        let source_content = crate::sync::data_sync::walk_dir(from_path);
+        let source_content = walk_dir(from_dir);
 
         if source_content.is_empty() {
             return Err(DataSyncError::Other(format!(
-                "Source directory '{}' is empty!",
-                from_path
+                "Source directory '{from_dir:?}' is empty!",
             )));
         }
 
@@ -823,7 +819,7 @@ impl FileService {
             .par_iter()
             .filter_map(|file| match Self::move_file(file, from_dir, to_dir) {
                 Ok(_) => None,
-                Err(e) => Some(format!("{}: {}", file, e)),
+                Err(e) => Some(format!("{:?}: {}", file, e)),
             })
             .collect();
 
@@ -840,7 +836,7 @@ impl FileService {
         }
     }
 
-    fn move_file(file: &str, from_dir: &Path, to_dir: &Path) -> Result<(), DataSyncError> {
+    fn move_file(file: &Path, from_dir: &Path, to_dir: &Path) -> Result<(), DataSyncError> {
         let source_path = Path::new(file);
         let relative_path = source_path
             .strip_prefix(from_dir)

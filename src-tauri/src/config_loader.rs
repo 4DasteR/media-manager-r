@@ -30,8 +30,10 @@ pub enum Theme {
 /// Representation of the application settings.
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Settings {
-    pub directories: Vec<String>,
-    pub thumbnails_dir: Option<String>,
+    #[serde(default)]
+    pub directories: Vec<PathBuf>,
+    #[serde(default)]
+    pub thumbnails_dir: Option<PathBuf>,
     pub theme: Theme,
     #[serde(skip)]
     config_path: PathBuf,
@@ -62,8 +64,6 @@ impl Settings {
         }
 
         let mut settings: Settings = Config::builder()
-            .set_default("directories", default_settings.directories)?
-            .set_default("thumbnails_dir", default_settings.thumbnails_dir)?
             .set_default("theme", default_settings.theme.to_string())?
             .add_source(File::from(config_path))
             .build()?
