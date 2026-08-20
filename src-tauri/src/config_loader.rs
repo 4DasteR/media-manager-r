@@ -49,28 +49,27 @@ impl Default for Settings {
 }
 
 impl Settings {
-    // const CONFIG_PATH: &'static str = "config/config.toml";
-
     /// Creates new settings object. First attempts to load config from the existing file,
     /// if it fails then creates new config file with the default values.
     pub fn new(config_path: &Path) -> Result<Self, ConfigError> {
-        let mut default_settings = Settings::default();
-        default_settings.config_path = PathBuf::from(config_path);
+        let default_settings = Settings::default();
 
-        if !default_settings.config_path.exists() {
+        if !config_path.exists() {
             let toml_content = toml::to_string_pretty(&default_settings)?;
-            fs::write(&default_settings.config_path, toml_content)?;
+            fs::write(config_path, toml_content)?;
 
             return Ok(default_settings);
         }
 
-        let settings = Config::builder()
+        let mut settings: Settings = Config::builder()
             .set_default("directories", default_settings.directories)?
             .set_default("thumbnails_dir", default_settings.thumbnails_dir)?
             .set_default("theme", default_settings.theme.to_string())?
-            .add_source(File::from(default_settings.config_path))
+            .add_source(File::from(config_path))
             .build()?
             .try_deserialize()?;
+
+        settings.config_path = PathBuf::from(config_path);
 
         Ok(settings)
     }
