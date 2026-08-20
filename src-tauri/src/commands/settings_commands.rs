@@ -17,12 +17,13 @@ pub fn update_settings(
     directories: Vec<String>,
     thumbnails_dir: Option<String>,
 ) -> Result<bool, ApplicationError> {
-    let (needs_rescan, needs_thumbnail_move, old_thumbnails_dir) = {
+    let old_thumbnails_dir = util::get_thumbnails_dir(app_handle.clone())?;
+
+    let (needs_rescan, needs_thumbnail_move) = {
         let mut settings = state.settings.write()?;
 
         let directories_changed = settings.directories != directories;
         let thumbnails_dir_changed = settings.thumbnails_dir != thumbnails_dir;
-        let old_thumbnails_dir = util::get_thumbnails_dir(app_handle.clone())?;
 
         if !directories_changed && !thumbnails_dir_changed {
             return Ok(false);
@@ -38,11 +39,7 @@ pub fn update_settings(
 
         settings.save()?;
 
-        (
-            directories_changed,
-            thumbnails_dir_changed,
-            old_thumbnails_dir,
-        )
+        (directories_changed, thumbnails_dir_changed)
     };
 
     if needs_rescan {
