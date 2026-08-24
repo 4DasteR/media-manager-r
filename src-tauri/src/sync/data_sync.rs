@@ -96,7 +96,7 @@ struct DbFilePiece {
 struct ScannedFile {
     absolute_path: PathBuf,
     volume_id: i64,
-    relative_path: PathBuf,
+    relative_path: String,
     hash: String,
     mime_type: String,
     size: u64,
@@ -316,7 +316,7 @@ pub fn establish_pool(
 ///
 fn load_metadata_from_db(
     conn: &Connection,
-) -> Result<AHashMap<(i64, PathBuf), DbFilePiece>, DataSyncError> {
+) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
     let mut stmt = conn.prepare(
         "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size
          FROM files f
@@ -326,9 +326,8 @@ fn load_metadata_from_db(
 
     let db_files = stmt
         .query_map([], |row| {
-            let relative_path: String = row.get(2)?;
             Ok((
-                (row.get(1)?, PathBuf::from(relative_path)),
+                (row.get(1)?, row.get(2)?),
                 DbFilePiece {
                     id: row.get(0)?,
                     modified_at: row.get(3)?,
@@ -353,7 +352,7 @@ fn load_metadata_from_db(
 /// Returns `Err` if:
 /// * Volume synchronization fails.
 /// * Settings cannot be updated to reflect volume changes.
-/// * Filewatcher cannot be restarted after settings update.
+/// * File watcher cannot be restarted after settings update.
 /// * Database operations fail.
 ///
 pub fn sync_database_with_filesystem(
@@ -361,6 +360,7 @@ pub fn sync_database_with_filesystem(
     conn: &mut Connection,
     dirs: &[PathBuf],
 ) -> Result<(), DataSyncError> {
+    let start = std::time::Instant::now();
     let volume_cache = sync_volumes(conn)?;
     let mut dirs_to_process = dirs.to_vec();
 
@@ -391,12 +391,13 @@ pub fn sync_database_with_filesystem(
 
     let db_files_map = load_metadata_from_db(conn)?;
 
+    
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
     // Recursively obtain all scanned files from watched directories
-    let scanned_files: HashMap<(i64, PathBuf), ScannedFile, ahash::RandomState> = DATA_POOL
-        .install(|| {
+    let scanned_files: HashMap<(i64, String), ScannedFile, ahash::RandomState> =
+        DATA_POOL.install(|| {
             dirs_to_process
                 .iter()
                 .flat_map(|dir| walk_dir(dir))
@@ -404,7 +405,7 @@ pub fn sync_database_with_filesystem(
                 .par_iter()
                 .filter_map(|abs_path| {
                     let (vol_id, rel_path) = volume_cache.resolve_path(abs_path)?;
-                    scan_multimedia_file(abs_path, vol_id, &rel_path)
+                    scan_multimedia_file(abs_path, vol_id, rel_path)
                 })
                 .map(|scanned| ((scanned.volume_id, scanned.relative_path.clone()), scanned))
                 .collect()
@@ -459,6 +460,7 @@ pub fn sync_database_with_filesystem(
     }
 
     tx.commit()?;
+    println!("{:?}", start.elapsed());
     Ok(())
 }
 
@@ -599,7 +601,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
 
     Ok(FileMetadata {
         volume_id: scanned.volume_id,
-        path: scanned.relative_path.to_string_lossy().into_owned(),
+        path: scanned.relative_path.clone(),
         hash: scanned.hash.clone(),
         media_type,
         mime_type: scanned.mime_type.clone(),
@@ -771,7 +773,7 @@ fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
 fn scan_multimedia_file(
     absolute_path: &Path,
     volume_id: i64,
-    relative_path: &Path,
+    relative_path: String,
 ) -> Option<ScannedFile> {
     let mut file = File::open(absolute_path).ok()?;
     let mut magic_buffer = [0u8; 256];
@@ -790,7 +792,7 @@ fn scan_multimedia_file(
         Some(ScannedFile {
             absolute_path: PathBuf::from(absolute_path),
             volume_id,
-            relative_path: PathBuf::from(relative_path),
+            relative_path,
             hash,
             mime_type: mime_type.to_string(),
             size: metadata.len(),

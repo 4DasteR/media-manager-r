@@ -81,10 +81,10 @@ impl VolumeCache {
     /// # Returns
     /// `Some((volume id, relative path))` if path can be resolved, otherwise `None`.
     ///
-    pub fn resolve_path(&self, path: &Path) -> Option<(i64, PathBuf)> {
+    pub fn resolve_path(&self, path: &Path) -> Option<(i64, String)> {
         for (id, mount_point) in &self.volumes {
             if let Ok(rel_path) = path.strip_prefix(mount_point) {
-                return Some((*id, rel_path.to_path_buf()));
+                return Some((*id, rel_path.to_string_lossy().into_owned()));
             }
         }
         None
@@ -155,7 +155,7 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
             .unwrap_or_else(|| format!("fallback-{}-{}", label, disk.total_space()));
 
         if let Some(old_mount) = old_mounts.get(&uuid) {
-            if old_mount != &mount_point {
+            if old_mount != mount_point {
                 changes.insert(old_mount.clone(), mount_point.to_path_buf());
             }
         }
