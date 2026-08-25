@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
 use crate::sync::volume_sync::sync_volumes;
 use crate::sync::DataSyncError;
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
 use lofty::prelude::AudioFile;
@@ -13,7 +13,7 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, 
 use rusqlite::{params, params_from_iter, Connection, Transaction};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs::File;
 use std::hash::Hasher;
 use std::io::{Read, Seek, SeekFrom};
@@ -391,29 +391,56 @@ pub fn sync_database_with_filesystem(
 
     let db_files_map = load_metadata_from_db(conn)?;
 
-    
+    let mut scanned_files_set = AHashSet::new();
     let mut to_insert = Vec::new();
     let mut to_update = Vec::new();
 
-    // Recursively obtain all scanned files from watched directories
-    let scanned_files: HashMap<(i64, String), ScannedFile, ahash::RandomState> =
-        DATA_POOL.install(|| {
-            dirs_to_process
-                .iter()
-                .flat_map(|dir| walk_dir(dir))
-                .collect::<Vec<_>>()
-                .par_iter()
-                .filter_map(|abs_path| {
-                    let (vol_id, rel_path) = volume_cache.resolve_path(abs_path)?;
-                    scan_multimedia_file(abs_path, vol_id, rel_path)
-                })
-                .map(|scanned| ((scanned.volume_id, scanned.relative_path.clone()), scanned))
-                .collect()
-        });
+    let scanned_files_new_or_updated = DATA_POOL.install(|| {
+        dirs_to_process
+            .iter()
+            .flat_map(|dir| {
+                WalkDir::new(dir)
+                    .parallelism(jwalk::Parallelism::RayonExistingPool {
+                        pool: DATA_POOL.clone(),
+                        busy_timeout: None,
+                    })
+                    .skip_hidden(true)
+                    .into_iter()
+                    .filter_map(|entry| entry.ok())
+                    .filter(|entry| entry.file_type().is_file())
+                    .filter_map(|entry| {
+                        let abs_path = entry.path();
+                        let key = volume_cache.resolve_path(&abs_path)?;
+
+                        // Track all scanned files via volume_id and relative path
+                        scanned_files_set.insert(key.clone());
+
+                        // Obtain metadata
+                        let metadata = entry.metadata().ok()?;
+                        let size = metadata.len();
+                        let modified_at = get_timestamp_in_secs(metadata.modified());
+
+                        // Skip unchanged files
+                        if let Some(db_file) = db_files_map.get(&key) {
+                            if db_file.size == size && db_file.modified_at == modified_at {
+                                return None;
+                            }
+                        };
+
+                        // Process and store only files to be upserted
+                        let created_at = get_timestamp_in_secs(metadata.created());
+                        scan_multimedia_file(&abs_path, key.0, key.1, size, created_at, modified_at)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    });
 
     // Check for new and to be updated files
-    for (key, scanned) in &scanned_files {
-        match db_files_map.get(key) {
+    scanned_files_new_or_updated.iter().for_each(|scanned| {
+        let key = (scanned.volume_id, scanned.relative_path.clone());
+
+        match db_files_map.get(&key) {
             None => to_insert.push(scanned),
             Some(db_file) => {
                 if db_file.size != scanned.size || db_file.modified_at != scanned.modified_at {
@@ -421,12 +448,12 @@ pub fn sync_database_with_filesystem(
                 }
             }
         }
-    }
+    });
 
     // Check for files to be deleted
     let to_delete: Vec<i64> = db_files_map
         .into_iter()
-        .filter(|(k, _)| !scanned_files.contains_key(k))
+        .filter(|(k, _)| !scanned_files_set.contains(k))
         .map(|(_, v)| v.id)
         .collect();
 
@@ -434,7 +461,13 @@ pub fn sync_database_with_filesystem(
 
     // Insert into the database
     if !to_insert.is_empty() {
-        let new_metadata = into_file_metadata(&to_insert);
+        let new_metadata: Vec<FileMetadata> = DATA_POOL.install(|| {
+            to_insert
+                .par_iter()
+                .filter_map(|scanned| get_metadata(scanned).ok())
+                .collect()
+        });
+
         if !new_metadata.is_empty() {
             insert_to_db(&tx, &new_metadata)?;
         }
@@ -464,18 +497,8 @@ pub fn sync_database_with_filesystem(
     Ok(())
 }
 
-/// Maps iterable of `ScannedFile` into the vector of `FileMetadata`.
-fn into_file_metadata(scanned_files: &[&ScannedFile]) -> Vec<FileMetadata> {
-    DATA_POOL.install(|| {
-        scanned_files
-            .par_iter()
-            .filter_map(|scanned| get_metadata(scanned).ok())
-            .collect()
-    })
-}
-
 fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
-    for chunk in files.chunks(83) {
+    for chunk in files.chunks(250) {
         let values_placeholders =
             vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(",");
 
@@ -624,10 +647,10 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
 /// If image dimensions cannot be read, returns `Err`.
 ///
 fn extract_image_metadata(path: &Path) -> Result<FileProperties, DataSyncError> {
-    let (width, height) = image::image_dimensions(path)?;
+    let dim = imagesize::size(path).map_err(|e| e.to_string())?;
     Ok(FileProperties {
-        width: Some(width as u64),
-        height: Some(height as u64),
+        width: Some(dim.width as u64),
+        height: Some(dim.height as u64),
         duration: None,
     })
 }
@@ -774,6 +797,9 @@ fn scan_multimedia_file(
     absolute_path: &Path,
     volume_id: i64,
     relative_path: String,
+    size: u64,
+    created_at: u64,
+    modified_at: u64,
 ) -> Option<ScannedFile> {
     let mut file = File::open(absolute_path).ok()?;
     let mut magic_buffer = [0u8; 256];
@@ -784,9 +810,6 @@ fn scan_multimedia_file(
         || mime_type.starts_with("video/")
         || mime_type.starts_with("audio/")
     {
-        let metadata = file.metadata().ok()?;
-        let size = metadata.len();
-
         let hash = compute_content_hash(&mut file, size).ok()?;
 
         Some(ScannedFile {
@@ -795,9 +818,9 @@ fn scan_multimedia_file(
             relative_path,
             hash,
             mime_type: mime_type.to_string(),
-            size: metadata.len(),
-            created_at: get_timestamp_in_secs(metadata.created()),
-            modified_at: get_timestamp_in_secs(metadata.modified()),
+            size,
+            created_at,
+            modified_at,
         })
     } else {
         None

@@ -47,6 +47,7 @@ xxhash-rust = { version = "0.8.15", features = ["xxh3"] }
 tauri-plugin-fs = "2.4.5"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 sysinfo = "0.39.5"
+imagesize = "0.15.0"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }
