@@ -301,37 +301,29 @@ fn get_volume_uuid(disk: &Disk) -> Option<String> {
 fn get_volume_uuid(disk: &Disk) -> Option<String> {
     use std::fs;
 
-    let mount_point = disk.mount_point();
-
+    let mount_point = disk.mount_point().to_str()?;
     let mounts = fs::read_to_string("/proc/self/mounts").ok()?;
 
     for line in mounts.lines() {
         let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() > 1 {
-            let parsed_mount = parts[1]
-                .replace("\\040", " ")
-                .replace("\\011", "\t")
-                .replace("\\134", "\\");
+        if parts.len() > 1 && parts[1] == mount_point {
+            let device = parts[0];
+            let canonical_device = fs::canonicalize(device).ok()?;
 
-            if parsed_mount == mount_point.to_string_lossy() {
-                let device = parts[0];
-                let by_uuid = fs::read_dir("/dev/disk/by-uuid").ok()?;
-                for entry in by_uuid.flatten() {
-                    if let Ok(target) = fs::read_link(entry.path()) {
-                        if let Ok(canonical_target) = fs::canonicalize(entry.path()) {
-                            if let Ok(canonical_device) = fs::canonicalize(device) {
-                                if canonical_target == canonical_device {
-                                    return entry.file_name().to_str().map(|s| s.to_string());
-                                }
-                            }
+            if let Ok(entries) = fs::read_dir("/dev/disk/by-uuid") {
+                for entry in entries.flatten() {
+                    if let Ok(link) = fs::read_link(entry.path()) {
+                        let full_link =
+                            fs::canonicalize(entry.path().parent().unwrap().join(link)).ok()?;
+                        if full_link == canonical_device {
+                            return entry.file_name().to_str().map(|s| s.to_string());
                         }
                     }
                 }
             }
         }
-
-        None
     }
+    None
 }
 
 #[cfg(target_os = "macos")]
