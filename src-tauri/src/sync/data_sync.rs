@@ -391,69 +391,79 @@ pub fn sync_database_with_filesystem(
 
     let db_files_map = load_metadata_from_db(conn)?;
 
-    let mut scanned_files_set = AHashSet::new();
-    let mut to_insert = Vec::new();
-    let mut to_update = Vec::new();
-
-    let scanned_files_new_or_updated = DATA_POOL.install(|| {
+    let (to_insert, to_update, scanned_keys) = DATA_POOL.install(|| {
         dirs_to_process
-            .iter()
-            .flat_map(|dir| {
-                WalkDir::new(dir)
+            .par_iter()
+            .map(|dir| {
+                let mut local_to_insert = Vec::new();
+                let mut local_to_update = Vec::new();
+                let mut local_scanned_keys = AHashSet::new();
+
+                let walker = WalkDir::new(dir)
                     .parallelism(jwalk::Parallelism::RayonExistingPool {
                         pool: DATA_POOL.clone(),
                         busy_timeout: None,
                     })
-                    .skip_hidden(true)
-                    .into_iter()
-                    .filter_map(|entry| entry.ok())
-                    .filter(|entry| entry.file_type().is_file())
-                    .filter_map(|entry| {
-                        let abs_path = entry.path();
-                        let key = volume_cache.resolve_path(&abs_path)?;
+                    .skip_hidden(true);
 
-                        // Track all scanned files via volume_id and relative path
-                        scanned_files_set.insert(key.clone());
+                for entry in walker.into_iter().filter_map(|entry| entry.ok()) {
+                    if !entry.file_type().is_file() {
+                        continue;
+                    }
 
-                        // Obtain metadata
-                        let metadata = entry.metadata().ok()?;
-                        let size = metadata.len();
-                        let modified_at = get_timestamp_in_secs(metadata.modified());
+                    let abs_path = entry.path();
+                    let Some(key) = volume_cache.resolve_path(&abs_path) else {
+                        continue;
+                    };
 
-                        // Skip unchanged files
-                        if let Some(db_file) = db_files_map.get(&key) {
-                            if db_file.size == size && db_file.modified_at == modified_at {
-                                return None;
-                            }
-                        };
+                    // Track all scanned files via volume_id and relative path
+                    local_scanned_keys.insert(key.clone());
 
-                        // Process and store only files to be upserted
-                        let created_at = get_timestamp_in_secs(metadata.created());
+                    // Obtain metadata
+                    let Ok(metadata) = entry.metadata() else {
+                        continue;
+                    };
+                    let size = metadata.len();
+                    let modified_at = get_timestamp_in_secs(metadata.modified());
+
+                    // Skip unchanged files
+                    let db_entry = db_files_map.get(&key);
+                    if let Some(db_file) = db_entry {
+                        if db_file.size == size && db_file.modified_at == modified_at {
+                            continue;
+                        }
+                    };
+
+                    // Process and store only files to be upserted
+                    let created_at = get_timestamp_in_secs(metadata.created());
+                    if let Some(scanned) =
                         scan_multimedia_file(&abs_path, key.0, key.1, size, created_at, modified_at)
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>()
-    });
-
-    // Check for new and to be updated files
-    scanned_files_new_or_updated.iter().for_each(|scanned| {
-        let key = (scanned.volume_id, scanned.relative_path.clone());
-
-        match db_files_map.get(&key) {
-            None => to_insert.push(scanned),
-            Some(db_file) => {
-                if db_file.size != scanned.size || db_file.modified_at != scanned.modified_at {
-                    to_update.push((db_file.id, scanned));
+                    {
+                        if let Ok(file_metadata) = get_metadata(&scanned) {
+                            match db_entry {
+                                None => local_to_insert.push(file_metadata),
+                                Some(db_file) => local_to_update.push((db_file.id, file_metadata)),
+                            }
+                        }
+                    }
                 }
-            }
-        }
+                (local_to_insert, local_to_update, local_scanned_keys)
+            })
+            .reduce(
+                || (Vec::new(), Vec::new(), AHashSet::new()),
+                |(mut t_ins, mut t_upd, mut t_keys), (l_ins, l_upd, l_keys)| {
+                    t_ins.extend(l_ins);
+                    t_upd.extend(l_upd);
+                    t_keys.extend(l_keys);
+                    (t_ins, t_upd, t_keys)
+                },
+            )
     });
 
     // Check for files to be deleted
     let to_delete: Vec<i64> = db_files_map
         .into_iter()
-        .filter(|(k, _)| !scanned_files_set.contains(k))
+        .filter(|(k, _)| !scanned_keys.contains(k))
         .map(|(_, v)| v.id)
         .collect();
 
@@ -461,30 +471,12 @@ pub fn sync_database_with_filesystem(
 
     // Insert into the database
     if !to_insert.is_empty() {
-        let new_metadata: Vec<FileMetadata> = DATA_POOL.install(|| {
-            to_insert
-                .par_iter()
-                .filter_map(|scanned| get_metadata(scanned).ok())
-                .collect()
-        });
-
-        if !new_metadata.is_empty() {
-            insert_to_db(&tx, &new_metadata)?;
-        }
+        insert_to_db(&tx, &to_insert)?;
     }
 
     // Update in the database
     if !to_update.is_empty() {
-        let changed_metadata: Vec<(i64, FileMetadata)> = DATA_POOL.install(|| {
-            to_update
-                .par_iter()
-                .filter_map(|(id, scanned)| get_metadata(scanned).ok().map(|meta| (*id, meta)))
-                .collect()
-        });
-
-        if !changed_metadata.is_empty() {
-            update_in_db(&tx, &changed_metadata)?;
-        }
+        update_in_db(&tx, &to_update)?;
     }
 
     // Delete from the database
@@ -498,34 +490,29 @@ pub fn sync_database_with_filesystem(
 }
 
 fn insert_to_db(tx: &Transaction, files: &[FileMetadata]) -> Result<(), DataSyncError> {
-    for chunk in files.chunks(250) {
-        let values_placeholders =
-            vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(",");
-
-        let sql = format!(
-            "INSERT INTO files
+    let mut stmt = tx.prepare_cached(
+        "INSERT INTO files
         (volume_id, path, hash, media_type, mime_type, size, extension, width, height, duration, created_at, modified_at)
-        VALUES {values_placeholders}"
-        );
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )?;
 
-        let mut params = Vec::with_capacity(chunk.len() * 12);
-        for file in chunk {
-            params.push(&file.volume_id as &dyn ToSql);
-            params.push(&file.path as &dyn ToSql);
-            params.push(&file.hash as &dyn ToSql);
-            params.push(&file.media_type as &dyn ToSql);
-            params.push(&file.mime_type as &dyn ToSql);
-            params.push(&file.size as &dyn ToSql);
-            params.push(&file.extension as &dyn ToSql);
-            params.push(&file.width as &dyn ToSql);
-            params.push(&file.height as &dyn ToSql);
-            params.push(&file.duration as &dyn ToSql);
-            params.push(&file.created_at as &dyn ToSql);
-            params.push(&file.modified_at as &dyn ToSql);
-        }
-
-        tx.execute(&sql, params.as_slice())?;
+    for file in files {
+        stmt.execute(params![
+            file.volume_id,
+            file.path,
+            file.hash,
+            file.media_type,
+            file.mime_type,
+            file.size,
+            file.extension,
+            file.width,
+            file.height,
+            file.duration,
+            file.created_at,
+            file.modified_at,
+        ])?;
     }
+
     Ok(())
 }
 
