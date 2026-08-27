@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
 use crate::sync::volume_sync::sync_volumes;
 use crate::sync::DataSyncError;
-use ahash::{AHashMap, AHashSet};
+use ahash::AHashMap;
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
 use lofty::prelude::AudioFile;
@@ -20,6 +20,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io};
@@ -90,6 +91,7 @@ struct DbFilePiece {
     id: i64,
     modified_at: u64,
     size: u64,
+    seen: AtomicBool,
 }
 
 /// File metadata after scanning process with id of corresponding volume in the database.
@@ -99,6 +101,7 @@ struct ScannedFile {
     relative_path: String,
     hash: String,
     mime_type: String,
+    extension: String,
     size: u64,
     created_at: u64,
     modified_at: u64,
@@ -261,7 +264,7 @@ pub fn establish_pool(
             VALUES (
                 'delete',
                 old.id,
-                (SELECT rtrim(mount_point, '/\\') || '/' || old.path FROM volumes WHERE id = old.volume_id)
+                COALESCE((SELECT rtrim(mount_point, '/\\') || '/' || ltrim(old.path, '/\\') FROM volumes WHERE id = old.volume_id), '')
             );
         END;
         CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE OF path, volume_id ON files BEGIN
@@ -332,6 +335,7 @@ fn load_metadata_from_db(
                     id: row.get(0)?,
                     modified_at: row.get(3)?,
                     size: row.get(4)?,
+                    seen: AtomicBool::new(false),
                 },
             ))
         })?
@@ -391,80 +395,79 @@ pub fn sync_database_with_filesystem(
 
     let db_files_map = load_metadata_from_db(conn)?;
 
-    let (to_insert, to_update, scanned_keys) = DATA_POOL.install(|| {
-        dirs_to_process
-            .par_iter()
-            .map(|dir| {
-                let mut local_to_insert = Vec::new();
-                let mut local_to_update = Vec::new();
-                let mut local_scanned_keys = AHashSet::new();
+    let (to_insert, to_update) = dirs_to_process
+        .par_iter()
+        .map(|dir| {
+            let mut local_to_insert = Vec::new();
+            let mut local_to_update = Vec::new();
 
-                let walker = WalkDir::new(dir)
-                    .parallelism(jwalk::Parallelism::RayonExistingPool {
-                        pool: DATA_POOL.clone(),
-                        busy_timeout: None,
-                    })
-                    .skip_hidden(true);
+            let walker = WalkDir::new(dir)
+                .parallelism(jwalk::Parallelism::RayonExistingPool {
+                    pool: DATA_POOL.clone(),
+                    busy_timeout: None,
+                })
+                .skip_hidden(true);
 
-                for entry in walker.into_iter().filter_map(|entry| entry.ok()) {
-                    if !entry.file_type().is_file() {
+            for entry in walker.into_iter().filter_map(|entry| entry.ok()) {
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+
+                let abs_path = entry.path();
+                let Some(key) = volume_cache.resolve_path(&abs_path) else {
+                    continue;
+                };
+
+                let db_entry = db_files_map.get(&key);
+
+                // Mark database file as seen in filesystem
+                if let Some(db_file) = db_entry {
+                    db_file.seen.store(true, Ordering::Relaxed);
+                }
+
+                // Obtain metadata
+                let Ok(metadata) = entry.metadata() else {
+                    continue;
+                };
+                let size = metadata.len();
+                let modified_at = get_timestamp_in_secs(metadata.modified());
+
+                // Skip unchanged files
+                if let Some(db_file) = db_entry {
+                    if db_file.size == size && db_file.modified_at == modified_at {
                         continue;
                     }
+                };
 
-                    let abs_path = entry.path();
-                    let Some(key) = volume_cache.resolve_path(&abs_path) else {
-                        continue;
-                    };
-
-                    // Track all scanned files via volume_id and relative path
-                    local_scanned_keys.insert(key.clone());
-
-                    // Obtain metadata
-                    let Ok(metadata) = entry.metadata() else {
-                        continue;
-                    };
-                    let size = metadata.len();
-                    let modified_at = get_timestamp_in_secs(metadata.modified());
-
-                    // Skip unchanged files
-                    let db_entry = db_files_map.get(&key);
-                    if let Some(db_file) = db_entry {
-                        if db_file.size == size && db_file.modified_at == modified_at {
-                            continue;
-                        }
-                    };
-
-                    // Process and store only files to be upserted
-                    let created_at = get_timestamp_in_secs(metadata.created());
-                    if let Some(scanned) =
-                        scan_multimedia_file(&abs_path, key.0, key.1, size, created_at, modified_at)
-                    {
-                        if let Ok(file_metadata) = get_metadata(&scanned) {
-                            match db_entry {
-                                None => local_to_insert.push(file_metadata),
-                                Some(db_file) => local_to_update.push((db_file.id, file_metadata)),
-                            }
+                // Process and store only files to be upserted
+                let created_at = get_timestamp_in_secs(metadata.created());
+                if let Some(scanned) =
+                    scan_multimedia_file(&abs_path, key.0, key.1, size, created_at, modified_at)
+                {
+                    if let Ok(file_metadata) = get_metadata(&scanned) {
+                        match db_entry {
+                            None => local_to_insert.push(file_metadata),
+                            Some(db_file) => local_to_update.push((db_file.id, file_metadata)),
                         }
                     }
                 }
-                (local_to_insert, local_to_update, local_scanned_keys)
-            })
-            .reduce(
-                || (Vec::new(), Vec::new(), AHashSet::new()),
-                |(mut t_ins, mut t_upd, mut t_keys), (l_ins, l_upd, l_keys)| {
-                    t_ins.extend(l_ins);
-                    t_upd.extend(l_upd);
-                    t_keys.extend(l_keys);
-                    (t_ins, t_upd, t_keys)
-                },
-            )
-    });
+            }
+            (local_to_insert, local_to_update)
+        })
+        .reduce(
+            || (Vec::new(), Vec::new()),
+            |(mut t_ins, mut t_upd), (l_ins, l_upd)| {
+                t_ins.extend(l_ins);
+                t_upd.extend(l_upd);
+                (t_ins, t_upd)
+            },
+        );
 
     // Check for files to be deleted
     let to_delete: Vec<i64> = db_files_map
-        .into_iter()
-        .filter(|(k, _)| !scanned_keys.contains(k))
-        .map(|(_, v)| v.id)
+        .values()
+        .filter(|v| !v.seen.load(Ordering::Relaxed))
+        .map(|v| v.id)
         .collect();
 
     let tx = conn.transaction()?;
@@ -597,17 +600,11 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
         height,
         duration,
     } = match media_type {
-        MediaType::Image => extract_image_metadata(&scanned.absolute_path)?,
-        MediaType::Audio => extract_audio_metadata(&scanned.absolute_path)?,
-        MediaType::Video => extract_video_metadata(&scanned.absolute_path)?,
+        MediaType::Image => extract_image_metadata(&scanned.absolute_path).unwrap_or_default(),
+        MediaType::Audio => extract_audio_metadata(&scanned.absolute_path).unwrap_or_default(),
+        MediaType::Video => extract_video_metadata(&scanned.absolute_path).unwrap_or_default(),
         MediaType::Unknown => FileProperties::default(),
     };
-
-    let extension = Path::new(&scanned.relative_path)
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .unwrap_or("")
-        .to_lowercase();
 
     Ok(FileMetadata {
         volume_id: scanned.volume_id,
@@ -616,7 +613,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
         media_type,
         mime_type: scanned.mime_type.clone(),
         size: scanned.size,
-        extension,
+        extension: scanned.extension.clone(),
         width,
         height,
         duration,
@@ -791,7 +788,23 @@ fn scan_multimedia_file(
     let mut file = File::open(absolute_path).ok()?;
     let mut magic_buffer = [0u8; 256];
     let bytes_read = file.read(&mut magic_buffer).ok()?;
-    let mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
+    let detected_mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
+    let extension = absolute_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    let mime_type = match detected_mime_type {
+        "video/webm" => match extension.as_str() {
+            "mkv" => "video/x-matroska",
+            "mka" => "audio/x-matroska",
+            "mks" => "video/x-matroska",
+            "webm" => "video/webm",
+            _ => detected_mime_type,
+        },
+        _ => detected_mime_type,
+    };
 
     if mime_type.starts_with("image/")
         || mime_type.starts_with("video/")
@@ -805,6 +818,7 @@ fn scan_multimedia_file(
             relative_path,
             hash,
             mime_type: mime_type.to_string(),
+            extension,
             size,
             created_at,
             modified_at,
