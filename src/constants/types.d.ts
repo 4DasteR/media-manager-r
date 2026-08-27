@@ -131,6 +131,7 @@ export type FileFilter = {
     video: boolean
     audio: boolean
     only_favorites: boolean
+    only_duplicates: boolean
     names?: string[]
     tags?: string[]
     exclude_tags?: string[]

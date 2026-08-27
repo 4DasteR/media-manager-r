@@ -18,6 +18,7 @@ export class FileFilterBuilder {
             video: initial?.video ?? true,
             audio: initial?.audio ?? true,
             only_favorites: initial?.only_favorites ?? false,
+            only_duplicates: initial?.only_duplicates ?? false,
         }
 
         if (initial?.names) this.filter.names = [...initial.names]
@@ -72,6 +73,11 @@ export class FileFilterBuilder {
 
     toggleFavorites(): this {
         this.filter.only_favorites = !this.filter.only_favorites
+        return this
+    }
+
+    toggleDuplicates(): this {
+        this.filter.only_duplicates = !this.filter.only_duplicates
         return this
     }
 
@@ -230,6 +236,9 @@ export class FileFilterBuilder {
                 const aspRes = parseAspectFilter(value)
                 if (aspRes) resolutions.push(aspRes)
 
+            } else if (segment.startsWith(FILTER_PREFIXES.dup)) {
+                this.toggleDuplicates()
+
             } else {
                 names.push(segment.replace(/\\/g, "/"))
             }
@@ -251,6 +260,7 @@ export class FileFilterBuilder {
             video: true,
             audio: true,
             only_favorites: false,
+            only_duplicates: false,
         }
         return this
     }
@@ -261,6 +271,7 @@ export class FileFilterBuilder {
             video: this.filter.video,
             audio: this.filter.audio,
             only_favorites: this.filter.only_favorites,
+            only_duplicates: this.filter.only_duplicates,
         }
 
         if (this.filter.names) result.names = [...this.filter.names]

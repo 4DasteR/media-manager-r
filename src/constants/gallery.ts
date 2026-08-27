@@ -31,4 +31,5 @@ export const FILTER_PREFIXES = {
   w: "$w:",
   h: "$h:",
   asp: "$asp:",
+  dup: "$duplicates",
 } as const;

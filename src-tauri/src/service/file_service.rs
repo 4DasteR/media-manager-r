@@ -1,5 +1,7 @@
 use crate::service::{collect_query, placeholders};
-use crate::sync::data_sync::{walk_dir, FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType};
+use crate::sync::data_sync::{
+    walk_dir, FileMetadata, FileMetadataExtended, FileMetadataWithTags, MediaType,
+};
 use crate::sync::volume_sync::get_volume_id_for_path_db;
 use crate::sync::DataSyncError;
 use chrono::NaiveDate;
@@ -325,6 +327,7 @@ pub struct FileFilter {
     pub video: bool,
     pub audio: bool,
     pub only_favorites: bool,
+    pub only_duplicates: bool,
     pub names: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
     pub exclude_tags: Option<Vec<String>>,
@@ -341,6 +344,7 @@ impl FileFilter {
         let all_media = self.image && self.video && self.audio;
         !all_media
             || self.only_favorites
+            || self.only_duplicates
             || self.has_values(|f| &f.names)
             || self.has_values(|f| &f.tags)
             || self.has_values(|f| &f.exclude_tags)
@@ -362,6 +366,7 @@ impl FileFilter {
         self.push_tag_filter(&mut conditions, &mut params);
         self.push_exclude_tag_filter(&mut conditions, &mut params);
         self.push_favorites_filter(&mut conditions);
+        self.push_duplicates_filter(&mut conditions);
         self.push_duration_filter(&mut conditions, &mut params);
         self.push_container_filter(&mut conditions, &mut params);
         self.push_date_filter(&mut conditions, &mut params);
@@ -397,6 +402,15 @@ impl FileFilter {
         let placeholders = placeholders(types.len());
         conditions.push(format!("f.media_type IN ({placeholders})"));
         params.extend(types.into_iter().map(|t| Value::from(t.to_string())));
+    }
+
+    fn push_duplicates_filter(&self, conditions: &mut Vec<String>) {
+        if self.only_duplicates {
+            conditions.push(
+                "f.hash IN (SELECT hash FROM files GROUP BY hash HAVING COUNT(hash) > 1)"
+                    .to_string(),
+            );
+        }
     }
 
     fn push_extension_filter(&self, conditions: &mut Vec<String>, params: &mut Vec<Value>) {
