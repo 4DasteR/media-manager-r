@@ -3,7 +3,9 @@ use crate::util::sync_app_data;
 use notify::EventKind::*;
 use notify::RecommendedWatcher;
 use notify::RecursiveMode;
-use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
+use notify_debouncer_full::{
+    new_debouncer_opt, DebounceEventResult, Debouncer, FileIdMap,
+};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -66,7 +68,7 @@ impl FileWatcherManager {
         let valid_dirs_clone = valid_dirs.clone();
 
         // Debouncer logic with detected event logic
-        let mut debouncer: Debouncer<RecommendedWatcher, FileIdMap> = new_debouncer(
+        let mut debouncer = new_debouncer_opt(
             Duration::from_millis(500),
             None,
             move |result: DebounceEventResult| match result {
@@ -76,7 +78,6 @@ impl FileWatcherManager {
                         .any(|event| matches!(event.kind, Create(_) | Modify(_) | Remove(_) | Any));
 
                     if has_relevant_events {
-                        // Synchronize filesystem with database to reflect detected changes
                         if let Ok(mut conn) = pool_clone.get() {
                             sync_app_data(&app_handle, &mut conn, &valid_dirs_clone)
                         }
@@ -86,6 +87,8 @@ impl FileWatcherManager {
                     eprintln!("File watcher errors: {:?}", errors);
                 }
             },
+            FileIdMap::new(),
+            Default::default(),
         )?;
 
         // Start recursive file watching
