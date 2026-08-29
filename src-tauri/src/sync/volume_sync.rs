@@ -151,12 +151,21 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
         let mount_point = disk.mount_point();
         let label = disk.name().to_string_lossy().into_owned();
         let storage_type = classify_storage(disk);
-        let uuid = get_volume_uuid(disk)
-            .unwrap_or_else(|| format!("fallback-{}-{}", label, disk.total_space()));
+        let uuid = get_volume_uuid(disk).unwrap_or_else(|| {
+            format!(
+                "fallback-{}-{}-{}",
+                label,
+                disk.total_space(),
+                mount_point.to_string_lossy()
+            )
+        });
 
-        if let Some(old_mount) = old_mounts.get(&uuid) {
-            if old_mount != mount_point {
-                changes.insert(old_mount.clone(), mount_point.to_path_buf());
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(old_mount) = old_mounts.get(&uuid) {
+                if old_mount != mount_point {
+                    changes.insert(old_mount.clone(), mount_point.to_path_buf());
+                }
             }
         }
 

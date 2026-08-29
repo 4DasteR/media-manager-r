@@ -3,9 +3,7 @@ use crate::util::sync_app_data;
 use notify::EventKind::*;
 use notify::RecommendedWatcher;
 use notify::RecursiveMode;
-use notify_debouncer_full::{
-    new_debouncer_opt, DebounceEventResult, Debouncer, FileIdMap,
-};
+use notify_debouncer_full::{new_debouncer_opt, DebounceEventResult, Debouncer, FileIdMap};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
