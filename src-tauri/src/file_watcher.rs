@@ -66,7 +66,7 @@ impl FileWatcherManager {
         let valid_dirs_clone = valid_dirs.clone();
 
         // Debouncer logic with detected event logic
-        let mut debouncer = new_debouncer(
+        let mut debouncer: Debouncer<RecommendedWatcher, FileIdMap> = new_debouncer(
             Duration::from_millis(500),
             None,
             move |result: DebounceEventResult| match result {
