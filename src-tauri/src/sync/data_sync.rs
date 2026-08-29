@@ -1,6 +1,7 @@
 use crate::app_state::AppState;
 use crate::sync::volume_sync::sync_volumes;
 use crate::sync::{DataSyncError, ResolvedPath};
+use crate::util::get_cpus;
 use ahash::AHashMap;
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
@@ -132,7 +133,7 @@ thread_local! {
 static DATA_POOL: LazyLock<Arc<rayon::ThreadPool>> = LazyLock::new(|| {
     Arc::new(
         rayon::ThreadPoolBuilder::new()
-            .num_threads((num_cpus::get_physical() * 4 / 5).max(1))
+            .num_threads(get_cpus())
             .build()
             .expect("Failed to create thumbnail thread pool"),
     )
@@ -140,6 +141,17 @@ static DATA_POOL: LazyLock<Arc<rayon::ThreadPool>> = LazyLock::new(|| {
 
 const HASH_HEAD_SIZE: u64 = 1024 * 1024;
 const HASH_TAIL_SIZE: u64 = 64 * 1024;
+
+pub fn get_jwalk_parallelism() -> jwalk::Parallelism {
+    if get_cpus() <= 1 {
+        jwalk::Parallelism::Serial
+    } else {
+        jwalk::Parallelism::RayonExistingPool {
+            pool: DATA_POOL.clone(),
+            busy_timeout: Some(Duration::from_millis(50)),
+        }
+    }
+}
 
 /// Initializes database connection pool.
 ///
@@ -366,7 +378,6 @@ pub fn sync_database_with_filesystem(
     conn: &mut Connection,
     dirs: &[PathBuf],
 ) -> Result<(), DataSyncError> {
-    let start = std::time::Instant::now();
     let volume_cache = sync_volumes(conn)?;
     let mut dirs_to_process = dirs.to_vec();
 
@@ -374,7 +385,7 @@ pub fn sync_database_with_filesystem(
     if volume_cache.any_changes() {
         let updated_dirs: Vec<_> = dirs
             .iter()
-            .map(|dir| volume_cache.replace_abs_path_mounting_point(dir.as_ref()))
+            .map(|dir| volume_cache.replace_abs_path_mounting_point(dir))
             .collect();
 
         if dirs != updated_dirs {
@@ -404,10 +415,7 @@ pub fn sync_database_with_filesystem(
             let mut local_to_update = Vec::new();
 
             let walker = WalkDir::new(dir)
-                .parallelism(jwalk::Parallelism::RayonExistingPool {
-                    pool: DATA_POOL.clone(),
-                    busy_timeout: None,
-                })
+                .parallelism(get_jwalk_parallelism())
                 .skip_hidden(true);
 
             for entry in walker.into_iter().filter_map(|entry| entry.ok()) {
@@ -490,7 +498,6 @@ pub fn sync_database_with_filesystem(
     }
 
     tx.commit()?;
-    println!("{:?}", start.elapsed());
     Ok(())
 }
 
@@ -721,10 +728,7 @@ fn extract_video_dimensions(streams: &[FfprobeStream]) -> (Option<u64>, Option<u
 ///
 pub fn walk_dir(path: &Path) -> Vec<PathBuf> {
     WalkDir::new(path)
-        .parallelism(jwalk::Parallelism::RayonExistingPool {
-            pool: DATA_POOL.clone(),
-            busy_timeout: None,
-        })
+        .parallelism(get_jwalk_parallelism())
         .skip_hidden(true)
         .into_iter()
         .filter_map(|entry| entry.ok())
@@ -766,8 +770,10 @@ fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
 ///
 /// # Arguments
 /// * `absolute_path` - absolute path to the file.
-/// * `volume_id` - database id of the volume on which the file is stored.
-/// * `relative_path` - path to the file without the volume mounting point.
+/// * `resolved_path` - named tuple of volume_id and relative_path to the file.
+/// * `size` - size in bytes of the file.
+/// * `created_at` - timestamp value of creation date in seconds.
+/// * `modified_at` - timestamp value of modification date in seconds.
 ///
 /// # Returns
 /// Returns `Some(ScannedFile)` if extraction is successful, otherwise `None`.

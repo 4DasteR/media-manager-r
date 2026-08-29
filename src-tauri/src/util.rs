@@ -3,6 +3,7 @@ use crate::application_error::ApplicationError;
 use crate::data_sync;
 use rusqlite::Connection;
 use std::path::PathBuf;
+use std::thread::available_parallelism;
 use tauri::{Emitter, Manager};
 
 pub fn get_thumbnails_dir(app_handle: tauri::AppHandle) -> Result<PathBuf, ApplicationError> {
@@ -11,12 +12,12 @@ pub fn get_thumbnails_dir(app_handle: tauri::AppHandle) -> Result<PathBuf, Appli
 
     Ok(match settings_thumbnails_dir {
         Some(dir) => PathBuf::from(dir),
-        None => app_handle.path().app_data_dir()?.join("thumbnails")
+        None => app_handle.path().app_data_dir()?.join("thumbnails"),
     })
 }
 
 pub fn get_cpus() -> usize {
-    (num_cpus::get_physical() * 3 / 5).max(1)
+    available_parallelism().map(|n| n.get()).unwrap_or(1)
 }
 
 /// Helper function for synchronizing database with filesystem.
