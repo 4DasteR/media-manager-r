@@ -1,6 +1,6 @@
 use crate::app_state::AppState;
 use crate::sync::volume_sync::sync_volumes;
-use crate::sync::DataSyncError;
+use crate::sync::{DataSyncError, ResolvedPath};
 use ahash::AHashMap;
 use ffmpeg_sidecar::ffprobe::ffprobe_path;
 use jwalk::WalkDir;
@@ -28,7 +28,7 @@ use strum::{AsRefStr, EnumString};
 use tauri::Manager;
 
 /// Type representing multimedia variation.
-#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, EnumString, AsRefStr)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Copy, Clone, Serialize, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum MediaType {
@@ -101,6 +101,7 @@ struct ScannedFile {
     relative_path: String,
     hash: String,
     mime_type: String,
+    media_type: MediaType,
     extension: String,
     size: u64,
     created_at: u64,
@@ -306,6 +307,7 @@ pub fn establish_pool(
     Ok(pool)
 }
 
+//noinspection ALL
 /// Loads parts of file metadata from the database.
 ///
 /// # Arguments
@@ -319,7 +321,7 @@ pub fn establish_pool(
 ///
 fn load_metadata_from_db(
     conn: &Connection,
-) -> Result<AHashMap<(i64, String), DbFilePiece>, DataSyncError> {
+) -> Result<AHashMap<ResolvedPath, DbFilePiece>, DataSyncError> {
     let mut stmt = conn.prepare(
         "SELECT f.id, f.volume_id, f.path, f.modified_at, f.size
          FROM files f
@@ -330,7 +332,7 @@ fn load_metadata_from_db(
     let db_files = stmt
         .query_map([], |row| {
             Ok((
-                (row.get(1)?, row.get(2)?),
+                ResolvedPath(row.get(1)?, row.get(2)?),
                 DbFilePiece {
                     id: row.get(0)?,
                     modified_at: row.get(3)?,
@@ -442,7 +444,7 @@ pub fn sync_database_with_filesystem(
                 // Process and store only files to be upserted
                 let created_at = get_timestamp_in_secs(metadata.created());
                 if let Some(scanned) =
-                    scan_multimedia_file(&abs_path, key.0, key.1, size, created_at, modified_at)
+                    scan_multimedia_file(&abs_path, key, size, created_at, modified_at)
                 {
                     if let Ok(file_metadata) = get_metadata(&scanned) {
                         match db_entry {
@@ -588,18 +590,11 @@ struct FileProperties {
 /// If an extraction of the `FileProperties` of the file fail, returns `Err`.
 ///
 fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
-    let media_type = match scanned.mime_type.split('/').next().unwrap_or("") {
-        "image" => MediaType::Image,
-        "video" => MediaType::Video,
-        "audio" => MediaType::Audio,
-        _ => MediaType::Unknown,
-    };
-
     let FileProperties {
         width,
         height,
         duration,
-    } = match media_type {
+    } = match scanned.media_type {
         MediaType::Image => extract_image_metadata(&scanned.absolute_path).unwrap_or_default(),
         MediaType::Audio => extract_audio_metadata(&scanned.absolute_path).unwrap_or_default(),
         MediaType::Video => extract_video_metadata(&scanned.absolute_path).unwrap_or_default(),
@@ -610,7 +605,7 @@ fn get_metadata(scanned: &ScannedFile) -> Result<FileMetadata, DataSyncError> {
         volume_id: scanned.volume_id,
         path: scanned.relative_path.clone(),
         hash: scanned.hash.clone(),
-        media_type,
+        media_type: scanned.media_type,
         mime_type: scanned.mime_type.clone(),
         size: scanned.size,
         extension: scanned.extension.clone(),
@@ -779,8 +774,7 @@ fn get_timestamp_in_secs(time: Result<SystemTime, io::Error>) -> u64 {
 ///
 fn scan_multimedia_file(
     absolute_path: &Path,
-    volume_id: i64,
-    relative_path: String,
+    resolved_path: ResolvedPath,
     size: u64,
     created_at: u64,
     modified_at: u64,
@@ -788,7 +782,8 @@ fn scan_multimedia_file(
     let mut file = File::open(absolute_path).ok()?;
     let mut magic_buffer = [0u8; 256];
     let bytes_read = file.read(&mut magic_buffer).ok()?;
-    let detected_mime_type = infer::get(&magic_buffer[..bytes_read])?.mime_type();
+    let filled_magic_buffer = &magic_buffer[..bytes_read];
+    let detected_mime_type = infer::get(filled_magic_buffer)?.mime_type();
     let extension = absolute_path
         .extension()
         .and_then(|e| e.to_str())
@@ -806,18 +801,26 @@ fn scan_multimedia_file(
         _ => detected_mime_type,
     };
 
-    if mime_type.starts_with("image/")
-        || mime_type.starts_with("video/")
-        || mime_type.starts_with("audio/")
-    {
+    let media_type = if infer::is_image(filled_magic_buffer) {
+        MediaType::Image
+    } else if infer::is_video(filled_magic_buffer) {
+        MediaType::Video
+    } else if infer::is_audio(filled_magic_buffer) {
+        MediaType::Audio
+    } else {
+        MediaType::Unknown
+    };
+
+    if media_type != MediaType::Unknown {
         let hash = compute_content_hash(&mut file, size).ok()?;
 
         Some(ScannedFile {
             absolute_path: PathBuf::from(absolute_path),
-            volume_id,
-            relative_path,
+            volume_id: resolved_path.0,
+            relative_path: resolved_path.1,
             hash,
             mime_type: mime_type.to_string(),
+            media_type,
             extension,
             size,
             created_at,

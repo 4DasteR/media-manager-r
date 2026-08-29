@@ -1,4 +1,4 @@
-use crate::sync::DataSyncError;
+use crate::sync::{DataSyncError, ResolvedPath};
 use ahash::AHashMap;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef};
 use rusqlite::{params, Connection, ToSql};
@@ -81,10 +81,10 @@ impl VolumeCache {
     /// # Returns
     /// `Some((volume id, relative path))` if path can be resolved, otherwise `None`.
     ///
-    pub fn resolve_path(&self, path: &Path) -> Option<(i64, String)> {
+    pub fn resolve_path(&self, path: &Path) -> Option<ResolvedPath> {
         for (id, mount_point) in &self.volumes {
             if let Ok(rel_path) = path.strip_prefix(mount_point) {
-                return Some((*id, rel_path.to_string_lossy().into_owned()));
+                return Some(ResolvedPath(*id, rel_path.to_string_lossy().into_owned()));
             }
         }
         None

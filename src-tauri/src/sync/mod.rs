@@ -44,3 +44,7 @@ impl From<String> for DataSyncError {
         DataSyncError::Other(err)
     }
 }
+
+/// Type combining volume_id and relative_path into named tuple
+#[derive(Hash, Eq, PartialEq)]
+pub struct ResolvedPath(i64, String);
