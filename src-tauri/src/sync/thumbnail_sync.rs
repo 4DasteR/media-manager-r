@@ -36,7 +36,7 @@ pub async fn sync(
     app_handle: &tauri::AppHandle,
     thumbnails_dir: &Path,
 ) -> Result<(), ApplicationError> {
-    let state: tauri::State<AppState> = app_handle.state();
+    let state = app_handle.state::<AppState>();
     let thumbnails_dir_for_scan = thumbnails_dir.to_path_buf();
 
     // Loading file data from the database
@@ -45,9 +45,7 @@ pub async fn sync(
         async {
             let pool = state.pool.clone();
             tauri::async_runtime::spawn_blocking(move || {
-                let conn = pool
-                    .get()
-                    .map_err(|e| ApplicationError::Other(e.to_string()))?;
+                let conn = pool.get()?;
                 FileService::get_all_paths_hashes_and_types(&conn).map_err(ApplicationError::from)
             })
             .await?
@@ -101,7 +99,7 @@ pub async fn sync(
     });
 
     let app_handle_clone = app_handle.clone();
-    let thumbnails_dir_clone = thumbnails_dir.to_path_buf();
+    let thumbnails_dir_path = thumbnails_dir.to_path_buf();
 
     // Thumbnail generation
     tauri::async_runtime::spawn_blocking(move || {
@@ -110,7 +108,7 @@ pub async fn sync(
 
         THUMBNAIL_POOL.install(|| {
             tasks.into_par_iter().for_each(|(path, hash, media)| {
-                let _ = generate_thumbnail(&path, media, &hash, &thumbnails_dir_clone);
+                let _ = generate_thumbnail(&path, media, &hash, &thumbnails_dir_path);
             });
         });
 

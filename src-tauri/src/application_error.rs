@@ -112,6 +112,12 @@ impl<T> From<PoisonError<T>> for ApplicationError {
     }
 }
 
+impl From<r2d2::Error> for ApplicationError {
+    fn from(value: r2d2::Error) -> Self {
+        ApplicationError::Other(value.to_string())
+    }
+}
+
 impl From<String> for ApplicationError {
     fn from(err: String) -> Self {
         ApplicationError::Other(err)
