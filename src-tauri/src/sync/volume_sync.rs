@@ -145,7 +145,10 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     let tx = conn.transaction()?;
     tx.execute("UPDATE volumes SET available = 0", [])?;
 
-    let mut changes = AHashMap::new();
+    let changes = AHashMap::new();
+
+    #[cfg(target_os = "windows")]
+    let mut changes = changes;
 
     for disk in disks.list() {
         let mount_point = disk.mount_point();
