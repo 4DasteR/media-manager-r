@@ -84,6 +84,12 @@ const DEFAULT_QUALITY: f32 = 90.0;
 const MAX_WIDTH: u32 = 600;
 const MAX_HEIGHT: u32 = 450;
 
+fn get_no_thumb_path_buf(thumbnail_dir: &Path, hash: &str) -> PathBuf {
+    thumbnail_dir
+        .join("no_thumb")
+        .join(format!("{hash}.no_thumb"))
+}
+
 /// Directly encodes and saves thumbnail of the image file.
 ///
 /// # Arguments
@@ -315,21 +321,42 @@ pub fn generate_thumbnail(
     hash: &str,
     thumbnail_dir: &Path,
 ) -> Result<(), ThumbnailError> {
-    match media_type {
+    let result = match media_type {
         MediaType::Image => generate_thumbnail_from_image(input_path, hash, thumbnail_dir),
         MediaType::Video => generate_thumbnail_from_video(input_path, hash, thumbnail_dir),
         MediaType::Audio => generate_thumbnail_from_audio(input_path, hash, thumbnail_dir),
         MediaType::Unknown => Err("Unknown media type".into()),
-    }
+    };
+
+    result.or_else(|_| {
+        let no_thumb_path = get_no_thumb_path_buf(thumbnail_dir, hash);
+
+        if let Some(parent) = no_thumb_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        fs::write(no_thumb_path, &[]).map_err(ThumbnailError::from)
+    })
 }
 
 pub fn delete_thumbnail(thumbnail_dir: PathBuf, hashes: Vec<String>) -> Result<(), ThumbnailError> {
     let delete_file = |hash: &String| -> Result<(), ThumbnailError> {
-        match fs::remove_file(thumbnail_dir.join(format!("{hash}.webp"))) {
-            Ok(_) => Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
+        let webp_path = thumbnail_dir.join(format!("{hash}.webp"));
+
+        if let Err(e) = fs::remove_file(webp_path) {
+            if e.kind() != io::ErrorKind::NotFound {
+                return Err(e.into());
+            }
+
+            let no_thumb_path = get_no_thumb_path_buf(&thumbnail_dir, hash);
+
+            if let Err(e2) = fs::remove_file(no_thumb_path) {
+                if e2.kind() != io::ErrorKind::NotFound {
+                    return Err(e2.into());
+                }
+            }
         }
+        Ok(())
     };
 
     match hashes.len() {

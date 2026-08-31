@@ -746,7 +746,7 @@ pub fn get_thumbnails_hashes(thumbnails_dir: &Path) -> HashSet<String, ahash::Ra
     walk_dir(thumbnails_dir)
         .iter()
         .filter_map(|path| {
-            if path.extension().is_some_and(|ext| ext == "webp") {
+            if path.extension().is_some_and(|ext| ext == "webp" || ext == "no_thumb") {
                 path.file_stem()
                     .and_then(|stem| stem.to_str())
                     .map(|s| s.to_string())
