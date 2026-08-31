@@ -130,6 +130,8 @@ pub fn sync_volumes(conn: &mut Connection) -> Result<VolumeCache, DataSyncError>
     let disks = Disks::new_with_refreshed_list();
 
     let mut stmt = conn.prepare("SELECT uuid, mount_point FROM volumes WHERE available = 1")?;
+
+    #[cfg(target_os = "windows")]
     let old_mounts: AHashMap<String, PathBuf> = stmt
         .query_map([], |row| {
             let uuid: String = row.get(0)?;
