@@ -11,6 +11,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static THUMBNAIL_GEN_FLAG: AtomicBool = AtomicBool::new(false);
 static THUMBNAIL_GEN_PENDING: AtomicBool = AtomicBool::new(false);
 
+struct ThumbnailGenGuard;
+
+impl ThumbnailGenGuard {
+    fn acquire() -> Option<Self> {
+        THUMBNAIL_GEN_FLAG
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self)
+    }
+}
+
+impl Drop for ThumbnailGenGuard {
+    fn drop(&mut self) {
+        THUMBNAIL_GEN_FLAG.store(false, Ordering::Release);
+    }
+}
+
 #[tauri::command]
 pub fn get_thumbnails_dir(app_handle: tauri::AppHandle) -> Result<PathBuf, ApplicationError> {
     util::get_thumbnails_dir(app_handle)
@@ -60,13 +77,13 @@ pub async fn read_thumbnails(
 
 #[tauri::command]
 pub async fn sync_thumbnails(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> {
-    if THUMBNAIL_GEN_FLAG
-        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        THUMBNAIL_GEN_PENDING.store(true, Ordering::Release);
-        return Ok(());
-    }
+    let _guard = match ThumbnailGenGuard::acquire() {
+        Some(guard) => guard,
+        None => {
+            THUMBNAIL_GEN_PENDING.store(true, Ordering::Release);
+            return Ok(());
+        }
+    };
 
     let thumbnails_dir = util::get_thumbnails_dir(app_handle.clone())?;
 
@@ -78,6 +95,5 @@ pub async fn sync_thumbnails(app_handle: tauri::AppHandle) -> Result<(), Applica
         sync(&app_handle, &thumbnails_dir).await?;
     }
 
-    THUMBNAIL_GEN_FLAG.store(false, Ordering::Release);
     Ok(())
 }

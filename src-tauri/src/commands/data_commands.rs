@@ -19,6 +19,23 @@ use tauri::{Emitter, Manager};
 static DATA_SYNC_FLAG: AtomicBool = AtomicBool::new(false);
 const MAX_IPC_FILE_SIZE: u64 = 2 * 1024 * 1024;
 
+struct DataSyncGuard;
+
+impl DataSyncGuard {
+    fn acquire() -> Option<Self> {
+        DATA_SYNC_FLAG
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self)
+    }
+}
+
+impl Drop for DataSyncGuard {
+    fn drop(&mut self) {
+        DATA_SYNC_FLAG.store(false, Ordering::Release);
+    }
+}
+
 // ============================ Helper functions ===========================
 
 fn get_conn(
@@ -342,17 +359,16 @@ pub fn delete_collection(
 //
 #[tauri::command]
 pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> {
-    if DATA_SYNC_FLAG
-        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        return Ok(());
-    }
+    let sync_guard = match DataSyncGuard::acquire() {
+        Some(guard) => guard,
+        None => return Ok(()),
+    };
 
     let state = app_handle.state::<AppState>();
     let settings_dirs = state.settings.read()?.directories.clone();
 
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = sync_guard;
         let state = app_handle.state::<AppState>();
         let mut conn = match get_conn(&state) {
             Ok(conn) => conn,
@@ -363,7 +379,6 @@ pub fn start_sync(app_handle: tauri::AppHandle) -> Result<(), ApplicationError> 
         };
 
         sync_app_data(&app_handle, &mut conn, &settings_dirs);
-        DATA_SYNC_FLAG.store(false, Ordering::Relaxed);
     });
 
     Ok(())
