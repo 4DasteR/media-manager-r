@@ -54,7 +54,8 @@ impl Settings {
     /// Creates new settings object. First attempts to load config from the existing file,
     /// if it fails then creates new config file with the default values.
     pub fn new(config_path: &Path) -> Result<Self, ConfigError> {
-        let default_settings = Settings::default();
+        let mut default_settings = Settings::default();
+        default_settings.config_path = config_path.to_path_buf();
 
         if !config_path.exists() {
             let toml_content = toml::to_string_pretty(&default_settings)?;
@@ -76,6 +77,13 @@ impl Settings {
 
     /// Saves changes to the settings into the config file.
     pub fn save(&self) -> Result<(), ConfigError> {
+        if self.config_path.as_os_str().is_empty() {
+            return Err(ConfigError::Io(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Cannot save settings: config file path is not set",
+            )));
+        }
+
         let toml_content = toml::to_string_pretty(self)?;
         fs::write(&self.config_path, toml_content)?;
         Ok(())
