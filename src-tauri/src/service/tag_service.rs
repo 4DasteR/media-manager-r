@@ -2,8 +2,7 @@ use crate::service::{collect_paged_search, collect_query, fetch_count, SearchCla
 use rusqlite::{params, Connection, Row, ToSql};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::io::BufRead;
-use std::{fs, io};
+use std::io;
 
 /// Type representing all possible error variations in `sevice::tag_service` module.
 #[derive(thiserror::Error, Debug)]
@@ -26,7 +25,7 @@ pub struct Tag {
 pub struct TagService;
 
 impl TagService {
-    const TAG_SEED: &'static str = "seed/tags.txt";
+    const TAG_SEED: &'static str = include_str!("../../seed/tags.txt");
 
     fn map_row(row: &Row) -> rusqlite::Result<Tag> {
         Ok(Tag {
@@ -36,14 +35,11 @@ impl TagService {
     }
 
     pub fn seed(conn: &mut Connection) -> Result<(), TagError> {
-        let file = fs::File::open(Self::TAG_SEED)?;
-        let reader = io::BufReader::new(file);
-
         let mut tag_names = HashSet::new();
         let mut relationships = Vec::new();
 
-        for line in reader.lines() {
-            let line = line?.trim().to_string();
+        for raw_line in Self::TAG_SEED.lines() {
+            let line = raw_line.trim();
             if line.starts_with('#') || line.is_empty() {
                 continue;
             }
@@ -60,7 +56,7 @@ impl TagService {
                     }
                 }
             } else {
-                tag_names.insert(line);
+                tag_names.insert(line.to_string());
             }
         }
 
