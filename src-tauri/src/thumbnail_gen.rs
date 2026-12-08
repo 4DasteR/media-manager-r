@@ -335,7 +335,7 @@ pub fn generate_thumbnail(
             fs::create_dir_all(parent)?;
         }
 
-        fs::write(no_thumb_path, &[]).map_err(ThumbnailError::from)
+        fs::write(no_thumb_path, []).map_err(ThumbnailError::from)
     })
 }
 

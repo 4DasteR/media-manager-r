@@ -381,7 +381,6 @@ pub fn sync_database_with_filesystem(
     let volume_cache = sync_volumes(conn)?;
     let mut dirs_to_process = dirs.to_vec();
 
-    // Update mounting point of volume within watched directories if changed
     if volume_cache.any_changes() {
         let updated_dirs: Vec<_> = dirs
             .iter()
@@ -429,27 +428,22 @@ pub fn sync_database_with_filesystem(
                 };
 
                 let db_entry = db_files_map.get(&key);
-
-                // Mark database file as seen in filesystem
                 if let Some(db_file) = db_entry {
                     db_file.seen.store(true, Ordering::Relaxed);
                 }
 
-                // Obtain metadata
                 let Ok(metadata) = entry.metadata() else {
                     continue;
                 };
                 let size = metadata.len();
                 let modified_at = get_timestamp_in_secs(metadata.modified());
 
-                // Skip unchanged files
                 if let Some(db_file) = db_entry {
                     if db_file.size == size && db_file.modified_at == modified_at {
                         continue;
                     }
                 };
 
-                // Process and store only files to be upserted
                 let created_at = get_timestamp_in_secs(metadata.created());
                 if let Some(scanned) =
                     scan_multimedia_file(&abs_path, key, size, created_at, modified_at)
