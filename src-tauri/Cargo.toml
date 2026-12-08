@@ -37,7 +37,6 @@ r2d2_sqlite = "0.34.0"
 thiserror = "2.0.18"
 lofty = "0.24.0"
 tokio = { version = "1.49.0", features = ["full"] }
-num_cpus = "1.17.0"
 fast_image_resize = { version = "6.0.0", features = ["image", "rayon"] }
 strum = { version = "0.28.0", features = ["derive"] }
 notify = "8.2.0"
