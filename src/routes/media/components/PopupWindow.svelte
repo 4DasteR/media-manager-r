@@ -1,11 +1,10 @@
 <script lang="ts">
     import type {PopupMode} from "../../../constants/types";
     import {onMount} from "svelte";
-    import {_, formatPath} from "../../../utilities/util";
+    import {_, formatPath, fakeProcessing} from "../../../utilities/util";
     import {open} from '@tauri-apps/plugin-dialog'
     import {deleteFile, moveRenameFile} from "../../../utilities/commands";
     import {join} from "@tauri-apps/api/path";
-
     let {mode = $bindable(), filePath = $bindable(), deleted = $bindable(), visible = $bindable()}: {
         mode: PopupMode,
         filePath?: string | undefined,
@@ -50,7 +49,7 @@
     const renameFile = async () => {
         if (!filePath || !newName || !pathDir || !pathExt) return
         const newPathWithNewName = await join(pathDir, `${newName}.${pathExt}`)
-        await moveRenameFile(filePath, newPathWithNewName)
+        await fakeProcessing(async () => moveRenameFile(filePath!, newPathWithNewName))
         filePath = newPathWithNewName
         hidePopup()
     }
@@ -58,14 +57,14 @@
     const moveFile = async () => {
         if (!filePath || !newDir || !pathDir || !pathExt || !pathName) return
         const newPathWithDir = await join(newDir, `${pathName}.${pathExt}`)
-        await moveRenameFile(filePath, newPathWithDir)
+        await fakeProcessing(async () => moveRenameFile(filePath!, newPathWithDir))
         filePath = newPathWithDir
         hidePopup()
     }
 
     const deleteCurrentFile = async () => {
         if (!filePath || deleted) return
-        await deleteFile(filePath)
+        await fakeProcessing(async () => deleteFile(filePath!))
         deleted = true
         hidePopup()
     }

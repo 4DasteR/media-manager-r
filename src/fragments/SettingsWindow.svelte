@@ -6,12 +6,14 @@
     import {onMount} from "svelte";
     import {open} from "@tauri-apps/plugin-dialog";
     import {openPath} from "@tauri-apps/plugin-opener";
+    import {appDataDir, join} from "@tauri-apps/api/path";
 
     let settings: Settings | undefined = $state()
+    let defaultThumbnailsDir = $state("");
     const themeOptions: Theme[] = ["light", "dark", "warm"];
 
     const display = $derived(settingsState.isOpened ? 'flex' : 'none')
-    const thumbnailsDirLabel = $derived(settings?.thumbnails_dir ?? "%appdata%")
+    const thumbnailsDirLabel = $derived(settings?.thumbnails_dir ?? defaultThumbnailsDir);
 
     const themeIcons: Record<Theme, string> = {
         light: "☀️ ",
@@ -77,6 +79,8 @@
     }
 
     onMount(async () => {
+        const appData = await appDataDir();
+        defaultThumbnailsDir = await join(appData, "thumbnails");
         await loadSettings()
     })
 </script>

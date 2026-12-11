@@ -373,6 +373,7 @@
                 <div id="special" class="side">
                     <div id="metadata" class="mediaData">
                         <span class="header">Metadata</span>
+                        <span>MIME type: {mediaFile.mime_type}</span>
                         <span>File size: {formatSize(mediaFile.size)}</span>
                         <span>Created: {mediaFile.created_at.toLocaleString()}</span>
                         <span>Modified: {mediaFile.modified_at.toLocaleString()}</span>
